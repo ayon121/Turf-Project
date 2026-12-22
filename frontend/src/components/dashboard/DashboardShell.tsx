@@ -10,18 +10,22 @@ interface MenuItem {
   href: string;
 }
 
-// Each role gets its own menu. New pages (bookings, turfs, payments) get added here.
+// Each role gets its own menu. New pages get added here.
 const menuByRole: Record<Role, MenuItem[]> = {
   USER: [
     { label: "Overview", href: dashboardPath.USER },
+    { label: "My bookings", href: "/dashboard/user/bookings" },
     { label: "Profile", href: "/dashboard/profile" },
   ],
   TURF_OWNER: [
     { label: "Overview", href: dashboardPath.TURF_OWNER },
+    { label: "My turfs", href: "/dashboard/owner/turfs" },
+    { label: "Bookings", href: "/dashboard/owner/bookings" },
     { label: "Profile", href: "/dashboard/profile" },
   ],
   ADMIN: [
     { label: "Overview", href: dashboardPath.ADMIN },
+    { label: "All bookings", href: "/dashboard/admin/bookings" },
     { label: "Profile", href: "/dashboard/profile" },
   ],
 };
@@ -41,7 +45,10 @@ export default function DashboardShell({ user, children }: { user: IUser; childr
         {/* horizontal scroll menu on mobile, vertical sidebar on desktop */}
         <nav className="flex gap-2 overflow-x-auto md:flex-col">
           {menuByRole[user.role].map((item) => {
-            const isActive = pathname === item.href;
+            // "My turfs" also stays active on /dashboard/owner/turfs/new and /edit.
+            // The overview link must match exactly, or it would be active on every page.
+            const isOverview = item.href === dashboardPath[user.role];
+            const isActive = pathname === item.href || (!isOverview && pathname.startsWith(item.href + "/"));
             return (
               <Link
                 key={item.href}
