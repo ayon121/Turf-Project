@@ -1,3 +1,6 @@
 node_modules
 .env
 dist
+
+# demo turf photos, kept locally for uploading to imgbb
+demo-images/

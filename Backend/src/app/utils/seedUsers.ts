@@ -6,7 +6,7 @@ import bcrypt from "bcryptjs";
 
 // Creates one user if that email is not in the database yet.
 // If the user already exists, nothing changes (a new password in .env is NOT applied to an existing user).
-const seedUser = async (name: string, email: string, password: string, role: Role) => {
+export const seedUser = async (name: string, email: string, password: string, role: Role) => {
     const isUserExist = await User.findOne({ email })
 
     if (isUserExist) {

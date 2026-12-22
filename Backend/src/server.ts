@@ -4,6 +4,7 @@ import { Server } from "http";
 import app from "./app";
 import { envVars } from "./app/Config/env";
 import { seedUsers } from "./app/utils/seedUsers";
+import { seedTurfs } from "./app/utils/seedTurfs";
 
 let server: Server;
 
@@ -25,6 +26,7 @@ const startServer = async () => {
 (async () => {
     await startServer()
     await seedUsers()
+    await seedTurfs()
 })()
 
 // Close the server first so running requests can finish, then exit
