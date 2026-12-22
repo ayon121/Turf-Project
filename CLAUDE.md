@@ -26,7 +26,7 @@ Players book hourly slots, turf owners list turfs and approve bookings, and the 
 
 | Part | Tech |
 |---|---|
-| Frontend | Next.js 16.5 (App Router, `src/` dir), React 19, TypeScript, Tailwind CSS v4, axios |
+| Frontend | Next.js 16.5 (App Router, `src/` dir, server actions, `proxy.ts`), React 19, TypeScript, Tailwind CSS v4, zod 4, jsonwebtoken (decode only) |
 | Backend | Node.js 22, Express 5, TypeScript, ts-node-dev |
 | Database | MongoDB with Mongoose 9 |
 | Auth | JWT (access + refresh) in httpOnly cookies, passport-local, passport-google-oauth20, bcryptjs |
@@ -56,7 +56,7 @@ npm run lint
 ```
 Backend/
   src/
-    server.ts                 # connects DB, starts server, seeds admin, graceful shutdown
+    server.ts                 # connects DB, starts server, seeds demo users, graceful shutdown
     app.ts                    # express app: session, passport, json, cookies, cors, routes, 404, error handler
     app/
       Config/env.ts           # loads + validates ALL env vars (server refuses to start if one is missing)
@@ -76,14 +76,53 @@ Backend/
         QueryBuilder.ts       # server-side search, filter, sort, pagination
         jwt.ts, usertoken.ts  # create / verify tokens, assertUserCanLogin
         setcookie.ts          # shared cookie options, set + clear auth cookies
-        seedAdmin.ts          # creates the first ADMIN from env
+        seedUsers.ts          # creates the admin + demo player + demo owner from env (skips existing emails)
         sendResponse.ts, catchAsync.ts, constants.ts
 frontend/
   src/
-    app/                      # App Router pages (layout.tsx, page.tsx)
-    components/Navbar.tsx
-    lib/axios.ts              # shared axios instance, withCredentials: true
+    proxy.ts                  # runs before every page: refresh expired token, private + role redirects
+    actions/                  # SERVER code, one folder per feature (pattern from the owner's Guitar Hall project)
+      auth/
+        tokenHandlers.ts      # server-only: set/get/delete httpOnly cookies, read user from token
+        auth.service.ts       # server-only: loginAndSaveTokens(), authFetch() (adds Bearer token)
+        loginUser.ts          # "use server" action: zod -> backend login -> cookies -> redirect by role
+        registerUser.ts       # "use server" action: zod -> backend register -> auto login -> redirect
+        logoutUser.ts         # "use server" action: delete cookies -> /login
+        updateProfile.ts      # "use server" action: PATCH /user/me
+        resetPassword.ts      # "use server" action: POST /auth/reset-password
+        getUserInfo.ts        # server-only: { userId, email, role } from the token (no backend call)
+        getProfile.ts         # server-only: GET /user/me, wrapped in React cache()
+      admindashboard/
+        getUserStats.ts       # server-only: GET /user/stats
+    zod/
+      zodValidator.ts         # schema -> { success, data } | { success: false, errors: { field: msg } }
+      auth.validation.ts      # login, register, profile, password schemas (same rules as backend)
+    hooks/useClientValidation.ts  # runs the same zod schema in the browser before the action is sent
+    app/
+      login/, register/       # page.tsx (server) + Form.tsx (client, useActionState) inside <Suspense>
+      dashboard/
+        layout.tsx            # loads profile on server, renders DashboardShell (sidebar)
+        loading.tsx           # spinner (also re-exported in every page folder for instant navigation)
+        user/ owner/ admin/   # layout.tsx = RoleGate for that role, page.tsx = overview
+        profile/              # shared by all roles: ProfileForm + PasswordForm
+    components/
+      Navbar.tsx              # server component, logout = <form action={logoutUser}>
+      auth/RoleGate.tsx       # server-side role check (second safety net after proxy.ts)
+      dashboard/              # DashboardShell (menu per role), StatCard, EmptyState
+      ui/                     # FormField, FormMessage, Spinner
+    lib/config.ts, lib/roles.ts   # BACKEND_BASE_URL, dashboardPath per role, isSafeRedirect
+    types/user.ts             # Role, IUser, ITokenUser, ApiResponse, ActionState
 ```
+
+### Frontend pattern
+
+- **New feature = new folder in `src/actions/<feature>/`.** Form mutations are `"use server"` actions with the signature `(prevState: ActionState, formData: FormData) => Promise<ActionState>`, used with `useActionState`. Data reads for server components are plain `server-only` functions that call `authFetch()`.
+- **Never put `"use server"` on a helper file** (`tokenHandlers.ts`, `auth.service.ts`, readers). Every export of a `"use server"` file becomes an endpoint the browser can call. `getCookie` would then leak the httpOnly token.
+- **`redirect()` must be outside `try/catch`.** It works by throwing.
+- Validation: one zod schema in `src/zod/`, used by `useClientValidation` (browser) and by the action (server). The backend validates a third time.
+- Pages that read cookies or fetch need a `<Suspense>` boundary (Cache Components). Each dashboard page folder has a `loading.tsx` for this.
+- Don't use `Date.now()` / `Math.random()` in server components (Next.js prerender error).
+- Google login: not built on the frontend (owner's decision). The backend routes exist.
 
 ### Module pattern (backend)
 
@@ -105,20 +144,26 @@ Throw `new AppError(statusCode, message)` for expected errors. The global error 
 | `ADMIN` | see all users, change roles, block/unblock users, see all bookings and payments |
 
 - Register accepts only `USER` or `TURF_OWNER`. Nobody can sign up as `ADMIN`.
-- The first admin is seeded on server start from `ADMIN_EMAIL` / `ADMIN_PASS`.
+- On server start `seedUsers()` creates one account per role from env (`ADMIN_*`, `DEMO_USER_*`, `DEMO_OWNER_*`) if that email is not in the DB yet. An existing user is not changed, so a new password in `.env` does not apply to it.
 - `IsActive`: `ACTIVE`, `INACTIVE`, `BLOCKED`. Blocked/deleted users are rejected at login (local + Google), in `checkAuth` and at token refresh.
 
-## Auth flow
+## Auth flow (token based, one login page for all 3 roles)
 
-1. Login (`POST /auth/login`) or Google callback creates an **access token (1d)** and a **refresh token (30d)**.
-2. Both are stored in **httpOnly cookies** (`accesstoken`, `refreshtoken`). JavaScript can't read them, so an XSS attack can't steal them. This is the "where the token is stored and why" answer for the README.
-3. Cookie options live in one place (`utils/setcookie.ts`): development uses `secure: false, sameSite: "lax"`; production uses `secure: true, sameSite: "none"` (client and server on different domains). Set and clear must use the same options, or logout won't work.
-4. `checkAuth(...roles)` reads the token from the cookie or an `Authorization: Bearer <token>` header, verifies it, loads the user from the DB, rejects blocked users, and checks the **role from the DB** (so a role change applies immediately).
-5. On 401 the frontend should call `POST /auth/refresh-token`, then retry; if that fails, send the user to `/login?redirect=<page>`.
-6. Google: frontend links to `GET /api/v1/auth/google?redirect=/some-page`. The redirect travels in OAuth `state` and the callback sends the user back to `FRONTEND_URL + redirect` (only same-site paths allowed).
-7. CORS: `origin: FRONTEND_URL, credentials: true`. The frontend axios instance uses `withCredentials: true`.
-
-**Production cookie caveat:** with client on Vercel and API on another domain, the cookies are third-party, and some browsers block them. Plan: proxy the API through Next.js rewrites (`/api/*` -> backend) so cookies become first-party. Decide this at deploy time.
+1. The login form calls the `loginUser` server action. The action validates with zod, then the **Next.js server** calls backend `POST /auth/login`.
+2. The backend checks the password and returns an **access token (1d)** and a **refresh token (30d)** in the body, plus the user with its **role**.
+3. The action stores both tokens in **httpOnly cookies on the frontend domain** (`accesstoken`, `refreshtoken`, `tokenHandlers.ts`). JavaScript can't read them, so an XSS attack can't steal them. They are first-party cookies, so they also work when frontend and backend are on different domains. This is the "where the token is stored and why" answer for the README.
+4. The action redirects by role: `USER` -> `/dashboard/user`, `TURF_OWNER` -> `/dashboard/owner`, `ADMIN` -> `/dashboard/admin`. If there is a `?redirect=` page, it goes there instead (only same-site paths, `isSafeRedirect`).
+5. **`proxy.ts`** runs before every page:
+   - if the access token is expired and a refresh token exists, it calls backend `/auth/refresh-token` and sets the new cookie;
+   - `/dashboard/*` without login -> `/login?redirect=<page>`;
+   - another role's dashboard -> your own;
+   - `/login` or `/register` while logged in -> your dashboard.
+   The proxy only *decodes* the JWT (no secret on the frontend). That is an optimistic check.
+6. **The real security is the backend.** Server actions and readers call the API through `authFetch()`, which sends `Authorization: Bearer <accesstoken>`. Then `checkAuth(...roles)` verifies the signature, loads the user, rejects blocked users and checks the **role from the DB**.
+7. The dashboard layouts double check on the server: `app/dashboard/layout.tsx` calls `getProfile()` (an invalid token -> `/login`) and `RoleGate` checks the role.
+8. Logout = the `logoutUser` action deletes both cookies.
+9. The backend still sets its own cookies on `/auth/login` and supports cookie auth (Postman etc.). With the server-action design the browser never talks to the backend directly, so CORS barely matters.
+10. Google (backend only, no frontend yet): `GET /api/v1/auth/google?redirect=/some-page`.
 
 ## API (base `/api/v1`)
 
@@ -128,6 +173,7 @@ Throw `new AppError(statusCode, message)` for expected errors. The global error 
 | GET | `/user/me` | any logged in | own profile |
 | PATCH | `/user/me` | any logged in | name, phone, address, picture only |
 | GET | `/user/all-users` | ADMIN | `?searchTerm=&role=&isActive=&sort=&page=&limit=` |
+| GET | `/user/stats` | ADMIN | `{ total, players, owners, admins, blocked }` (not deleted users) |
 | PATCH | `/user/:id/role` | ADMIN | `{ role }`, cannot change own role |
 | PATCH | `/user/:id/status` | ADMIN | `{ isActive }`, cannot block self |
 | POST | `/auth/login` | public | `{ email, password }` |
@@ -143,10 +189,24 @@ Error responses: `{ success: false, message, errorSources: [{ path, message }], 
 ## Environment variables
 
 `Backend/.env` (copy from `Backend/.env.example`, all are required):
-`PORT, DB_URL, NODE_ENV, JWT_SECRET, Jwt_ACCESS_EXPIRES, Jwt_REFRESH_SECRET, Jwt_REFRESH_EXPRIES, BCRYPT_SALT, ADMIN_EMAIL, ADMIN_PASS, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_CALLBACK_URL, EXPRESS_SESSION_SECRET, FRONTEND_URL`
+`PORT, DB_URL, NODE_ENV, JWT_SECRET, Jwt_ACCESS_EXPIRES, Jwt_REFRESH_SECRET, Jwt_REFRESH_EXPRIES, BCRYPT_SALT, ADMIN_EMAIL, ADMIN_PASS, DEMO_USER_EMAIL, DEMO_USER_PASS, DEMO_OWNER_EMAIL, DEMO_OWNER_PASS, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_CALLBACK_URL, EXPRESS_SESSION_SECRET, FRONTEND_URL`
 (SSLCommerz keys get added with the payment module: store id, store password, sandbox flag.)
 
-`frontend/.env.local` (copy from `frontend/.env.example`): `NEXT_PUBLIC_API_URL=http://localhost:5000/api/v1`
+`frontend/.env.local` (copy from `frontend/.env.example`): `BACKEND_API_URL=http://localhost:5000/api/v1` (server-only, no `NEXT_PUBLIC_`)
+
+**Local DB note:** this PC's hotspot DNS can't resolve the TXT record that `mongodb+srv://` needs (`queryTxt ETIMEOUT`). So `Backend/.env` uses the standard `mongodb://host1,host2,host3/...?replicaSet=atlas-2z090n-shard-0&tls=true&authSource=admin` form. In production either form works.
+
+## Demo accounts (seeded from `Backend/.env` on server start)
+
+| Role | Email | Password | Env vars |
+|---|---|---|---|
+| ADMIN | admin@turfbook.com | Admin@1234 | `ADMIN_EMAIL` / `ADMIN_PASS` |
+| USER | player@turfbook.com | Player@1234 | `DEMO_USER_EMAIL` / `DEMO_USER_PASS` |
+| TURF_OWNER | owner@turfbook.com | Owner@1234 | `DEMO_OWNER_EMAIL` / `DEMO_OWNER_PASS` |
+
+(`player@turfbook.test` / `owner@turfbook.test` are older accounts made while testing register.)
+
+Change these before submission and list the real ones in the README (the brief asks for a test login per role).
 
 Note the existing spelling `Jwt_REFRESH_EXPRIES` is intentional (kept from the original code). Don't "fix" it in only one place.
 
@@ -163,15 +223,15 @@ Note the existing spelling `Jwt_REFRESH_EXPRIES` is intentional (kept from the o
 
 **1. Roles and dashboards**
 - [x] 3 roles with different permissions
-- [ ] Each role lands on its own dashboard with its own menu and data
-- [ ] Dashboards show real DB data incl. a stats overview (counts/totals/chart)
+- [x] Each role lands on its own dashboard with its own menu and data (one login page)
+- [ ] Dashboards show real DB data incl. a stats overview (admin: done; user/owner: after Booking/Turf)
 - [x] Admin APIs: view all users, change role, block user (UI pending)
 
 **2. Authentication and JWT**
 - [x] Email/password register + login, Google login (backend)
 - [x] JWT issued on login, verified by middleware on private APIs
 - [x] Role middleware blocks wrong roles even with a valid token
-- [ ] Frontend private routes + redirect back to the intended page after login
+- [x] Frontend private routes + redirect back to the intended page after login (`proxy.ts` + `?redirect=`)
 - [x] Secrets in env vars. [ ] README explains token storage
 
 **3. CRUD**
