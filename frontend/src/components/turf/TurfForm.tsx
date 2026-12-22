@@ -36,7 +36,7 @@ export default function TurfForm({ action, turf, submitLabel }: { action: TurfAc
   };
 
   return (
-    <form action={formAction} onSubmit={onSubmit} noValidate className="flex max-w-2xl flex-col gap-4 rounded-lg border bg-white p-5">
+    <form action={formAction} onSubmit={onSubmit} noValidate className="flex max-w-2xl flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
       <FormMessage success={state.success} message={state.message} />
 
       <FormField id="name" name="name" label="Turf name" defaultValue={values.name} error={errors.name} />
@@ -75,7 +75,7 @@ export default function TurfForm({ action, turf, submitLabel }: { action: TurfAc
         <button
           type="submit"
           disabled={pending}
-          className="rounded-md bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-60"
+          className="rounded-md bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 disabled:opacity-60"
         >
           {pending ? "Saving..." : submitLabel}
         </button>

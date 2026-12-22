@@ -110,8 +110,8 @@ export function TurfGridSkeleton({ count = 6 }: { count?: number }) {
   return (
     <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
       {Array.from({ length: count }, (_, index) => (
-        <div key={index} className="flex flex-col overflow-hidden rounded-lg border bg-white shadow-sm">
-          <Bone className="h-44 w-full rounded-none" />
+        <div key={index} className="flex flex-col overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm">
+          <Bone className="h-48 w-full rounded-none" />
           <div className="flex flex-col gap-2 p-4">
             <div className="flex justify-between gap-2">
               <Bone className="h-5 w-36" />

@@ -1,19 +1,77 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
+/*
+  TurfBook theme.
+  "brand" is the green of a football pitch, "accent" is the lime of a tennis ball.
+  Every component uses these names (bg-brand-700, text-accent-400 ...), so the whole
+  site can be re-coloured here in one place.
+*/
+@theme {
+  --color-brand-50: #ecfdf3;
+  --color-brand-100: #d1fae1;
+  --color-brand-200: #a7f3c8;
+  --color-brand-300: #6ee7a6;
+  --color-brand-400: #34d37f;
+  --color-brand-500: #12b866;
+  --color-brand-600: #069652;
+  --color-brand-700: #057744;
+  --color-brand-800: #085e39;
+  --color-brand-900: #094d31;
+  --color-brand-950: #032b1b;
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
+  --color-accent-300: #e4f56b;
+  --color-accent-400: #d4ec2f;
+  --color-accent-500: #b8d10f;
+
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
+
+  /* light entrance animations: animate-fade-up, animate-fade-in */
+  --animate-fade-up: fade-up 0.6s ease-out both;
+  --animate-fade-in: fade-in 0.6s ease-out both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(16px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @keyframes fade-in {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: #f7f9f8;
+  color: #0f1f17;
   font-family: var(--font-geist-sans), Arial, Helvetica, sans-serif;
+}
+
+/* soft colour change on every link and button hover (classes can still add more) */
+@layer base {
+  a,
+  button {
+    transition-property: color, background-color, border-color, box-shadow, transform, opacity;
+    transition-duration: 150ms;
+  }
+}
+
+/* People who turn off animations in their OS settings get none */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }

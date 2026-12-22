@@ -58,7 +58,7 @@ export default function LoginForm() {
       <button
         type="submit"
         disabled={pending}
-        className="rounded-md bg-green-700 py-2 font-medium text-white hover:bg-green-800 disabled:opacity-60"
+        className="rounded-md bg-brand-700 py-2 font-medium text-white hover:bg-brand-800 disabled:opacity-60"
       >
         {pending ? "Logging in..." : "Login"}
       </button>
@@ -69,7 +69,7 @@ export default function LoginForm() {
 
       <p className="text-center text-sm text-gray-600">
         No account?{" "}
-        <Link href="/register" className="font-medium text-green-700 hover:underline">
+        <Link href="/register" className="font-medium text-brand-700 hover:underline">
           Register
         </Link>
       </p>

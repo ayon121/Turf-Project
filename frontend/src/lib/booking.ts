@@ -14,7 +14,7 @@ export const bookingStatusLabel = Object.fromEntries(
 
 export const bookingStatusStyle: Record<BookingStatus, string> = {
   PENDING: "bg-yellow-50 text-yellow-800",
-  APPROVED: "bg-green-50 text-green-700",
+  APPROVED: "bg-brand-50 text-brand-700",
   REJECTED: "bg-red-50 text-red-700",
   CANCELLED: "bg-gray-100 text-gray-600",
   COMPLETED: "bg-blue-50 text-blue-700",

@@ -15,7 +15,7 @@ function MethodRow({ name, connected, detail }: { name: string; connected: boole
       </div>
       <span
         className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-          connected ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600"
+          connected ? "bg-brand-50 text-brand-700" : "bg-gray-100 text-gray-600"
         }`}
       >
         {connected ? "Connected" : "Not set"}

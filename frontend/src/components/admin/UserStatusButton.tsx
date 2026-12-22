@@ -24,7 +24,7 @@ export default function UserStatusButton({ userId, userName, isActive }: { userI
         type="submit"
         disabled={pending}
         className={`rounded-md border px-3 py-1.5 text-sm disabled:opacity-60 ${
-          isBlocked ? "border-green-200 text-green-700 hover:bg-green-50" : "border-red-200 text-red-700 hover:bg-red-50"
+          isBlocked ? "border-brand-200 text-brand-700 hover:bg-brand-50" : "border-red-200 text-red-700 hover:bg-red-50"
         }`}
       >
         {pending ? "Saving..." : isBlocked ? "Unblock" : "Block"}

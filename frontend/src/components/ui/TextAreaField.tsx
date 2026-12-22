@@ -17,7 +17,7 @@ export default function TextAreaField({ label, error, hint, id, ...textareaProps
         id={id}
         aria-invalid={!!error}
         rows={3}
-        className={`rounded-md border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-600 ${
+        className={`rounded-md border px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-600 ${
           error ? "border-red-500" : "border-gray-300"
         }`}
         {...textareaProps}

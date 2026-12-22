@@ -40,9 +40,9 @@ export default function BookSlotForm({ turfId, day, viewer, loginHref }: { turfI
               <label key={slot.startHour} className={isFree ? "cursor-pointer" : "cursor-not-allowed"}>
                 <input type="radio" name="startHour" value={slot.startHour} disabled={!isFree} className="peer sr-only" />
                 <span
-                  className={`block rounded-md border px-2 py-2 text-center text-xs peer-focus-visible:ring-2 peer-focus-visible:ring-green-600 ${
+                  className={`block rounded-md border px-2 py-2 text-center text-xs peer-focus-visible:ring-2 peer-focus-visible:ring-brand-600 ${
                     isFree
-                      ? "border-gray-300 hover:border-green-600 peer-checked:border-green-700 peer-checked:bg-green-700 peer-checked:text-white"
+                      ? "border-gray-300 hover:border-brand-600 peer-checked:border-brand-700 peer-checked:bg-brand-700 peer-checked:text-white"
                       : "border-gray-100 bg-gray-50 text-gray-400 line-through"
                   }`}
                 >
@@ -65,13 +65,13 @@ export default function BookSlotForm({ turfId, day, viewer, loginHref }: { turfI
         <button
           type="submit"
           disabled={pending || !hasFreeSlot}
-          className="rounded-md bg-green-700 py-2 font-medium text-white hover:bg-green-800 disabled:opacity-60"
+          className="rounded-md bg-brand-700 py-2 font-medium text-white hover:bg-brand-800 disabled:opacity-60"
         >
           {pending ? "Sending request..." : "Request booking"}
         </button>
       )}
       {viewer === "guest" && (
-        <Link href={loginHref} className="rounded-md bg-green-700 py-2 text-center font-medium text-white hover:bg-green-800">
+        <Link href={loginHref} className="rounded-md bg-brand-700 py-2 text-center font-medium text-white hover:bg-brand-800">
           Log in to book
         </Link>
       )}

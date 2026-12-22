@@ -50,11 +50,11 @@ export default async function AdminUsersPage({ searchParams }: PageProps<"/dashb
           const isMe = user._id === me?.userId;
           const isBlocked = user.isActive === "BLOCKED";
           return (
-            <li key={user._id} className="flex flex-col gap-3 rounded-lg border bg-white p-3 lg:flex-row lg:items-center">
+            <li key={user._id} className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-3 transition duration-200 hover:border-brand-200 hover:shadow-md lg:flex-row lg:items-center">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">{user.name}</span>
-                  <span className="rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">{roleLabel[user.role]}</span>
+                  <span className="rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">{roleLabel[user.role]}</span>
                   {isBlocked && <span className="rounded-full bg-red-50 px-2 py-0.5 text-xs font-medium text-red-700">Blocked</span>}
                   {isMe && <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-600">You</span>}
                 </div>

@@ -41,9 +41,15 @@ export default function DashboardShell({ user, children }: { user: IUser; childr
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-6 px-4 py-6 md:flex-row">
       <aside className="md:w-56 md:shrink-0">
-        <div className="mb-4 rounded-lg bg-green-700 p-4 text-white">
-          <p className="text-xs uppercase tracking-wide opacity-80">{roleLabel[user.role]} dashboard</p>
-          <p className="truncate font-semibold">{user.name}</p>
+        <div className="mb-4 flex items-center gap-3 rounded-xl bg-gradient-to-br from-brand-700 to-brand-900 p-4 text-white shadow-sm">
+          {/* first letter of the name as a simple avatar */}
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-accent-400 font-bold text-brand-950">
+            {user.name.charAt(0).toUpperCase()}
+          </span>
+          <div className="min-w-0">
+            <p className="text-xs uppercase tracking-wide opacity-80">{roleLabel[user.role]} dashboard</p>
+            <p className="truncate font-semibold">{user.name}</p>
+          </div>
         </div>
         {/* horizontal scroll menu on mobile, vertical sidebar on desktop */}
         <nav className="flex gap-2 overflow-x-auto md:flex-col">
@@ -56,8 +62,8 @@ export default function DashboardShell({ user, children }: { user: IUser; childr
               <Link
                 key={item.href}
                 href={item.href}
-                className={`whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium ${
-                  isActive ? "bg-green-100 text-green-800" : "text-gray-700 hover:bg-gray-100"
+                className={`whitespace-nowrap rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
+                  isActive ? "bg-brand-100 text-brand-800" : "text-gray-700 hover:bg-white hover:text-brand-700"
                 }`}
               >
                 {item.label}
@@ -66,7 +72,10 @@ export default function DashboardShell({ user, children }: { user: IUser; childr
           })}
         </nav>
       </aside>
-      <section className="min-w-0 flex-1">{children}</section>
+      {/* key = the URL, so the page fades in again on every menu click */}
+      <section key={pathname} className="min-w-0 flex-1 animate-fade-in">
+        {children}
+      </section>
     </div>
   );
 }

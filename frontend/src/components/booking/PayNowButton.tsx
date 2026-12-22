@@ -14,7 +14,7 @@ export default function PayNowButton({ bookingId }: { bookingId: string }) {
       <button
         type="submit"
         disabled={pending}
-        className="rounded-md bg-green-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-60"
+        className="rounded-md bg-brand-700 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-800 disabled:opacity-60"
       >
         {pending ? "Opening payment..." : "Pay now"}
       </button>

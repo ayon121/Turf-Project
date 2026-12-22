@@ -35,7 +35,7 @@ export default async function TurfDetailsPage({ params, searchParams }: PageProp
 
   return (
     <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
-      <Link href="/turfs" className="text-sm text-green-700 hover:underline">
+      <Link href="/turfs" className="text-sm text-brand-700 hover:underline">
         ← Back to turfs
       </Link>
 
@@ -52,8 +52,8 @@ export default async function TurfDetailsPage({ params, searchParams }: PageProp
             )}
           </div>
 
-          <section className="flex flex-col gap-3 rounded-lg border bg-white p-5">
-            <span className="self-start rounded-full bg-green-50 px-2 py-0.5 text-xs font-medium text-green-700">
+          <section className="flex flex-col gap-3 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+            <span className="self-start rounded-full bg-brand-50 px-2 py-0.5 text-xs font-medium text-brand-700">
               {sportLabel[turf.sportType]}
             </span>
             <h1 className="text-2xl font-bold">{turf.name}</h1>
@@ -84,7 +84,7 @@ export default async function TurfDetailsPage({ params, searchParams }: PageProp
           </section>
         </div>
 
-        <aside id="book" className="flex flex-col gap-4 rounded-lg border bg-white p-5 lg:self-start">
+        <aside id="book" className="flex flex-col gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-sm lg:self-start">
           <h2 className="text-lg font-semibold">Book a slot</h2>
           {slotError && <ErrorMessage message={slotError} />}
           {day && (

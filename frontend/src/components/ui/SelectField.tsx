@@ -16,7 +16,7 @@ export default function SelectField({ label, error, id, options, ...selectProps 
       <select
         id={id}
         aria-invalid={!!error}
-        className={`rounded-md border bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-green-600 ${
+        className={`rounded-md border bg-white px-3 py-2 text-sm outline-none focus:ring-2 focus:ring-brand-600 ${
           error ? "border-red-500" : "border-gray-300"
         }`}
         {...selectProps}

@@ -10,6 +10,6 @@ export function BookingStatusBadge({ status }: { status: BookingStatus }) {
 }
 
 export function PaymentStatusBadge({ status }: { status: PaymentStatus }) {
-  const style = status === "PAID" ? "bg-green-50 text-green-700" : "bg-gray-100 text-gray-600";
+  const style = status === "PAID" ? "bg-brand-50 text-brand-700" : "bg-gray-100 text-gray-600";
   return <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${style}`}>{status === "PAID" ? "Paid" : "Unpaid"}</span>;
 }

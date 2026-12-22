@@ -15,7 +15,7 @@ export default function BookingStatusTabs({ basePath, current }: { basePath: str
             key={tab.value || "all"}
             href={tab.value ? `${basePath}?status=${tab.value}` : basePath}
             className={`whitespace-nowrap rounded-full border px-3 py-1 text-sm ${
-              isActive ? "border-green-700 bg-green-700 text-white" : "border-gray-300 text-gray-700 hover:bg-gray-50"
+              isActive ? "border-brand-700 bg-brand-700 text-white" : "border-gray-300 text-gray-700 hover:bg-gray-50"
             }`}
           >
             {tab.label}

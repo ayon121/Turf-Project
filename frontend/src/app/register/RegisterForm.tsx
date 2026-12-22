@@ -21,11 +21,14 @@ const roleOptions = [
 ];
 
 export default function RegisterForm() {
-  const redirect = useSearchParams().get("redirect");
+  const searchParams = useSearchParams();
+  const redirect = searchParams.get("redirect");
   const [state, formAction, pending] = useActionState(registerUser, initialState);
   const { clientErrors, onSubmit } = useClientValidation(registerValidationZodSchema);
   const errors = { ...state.errors, ...clientErrors };
-  const selectedRole = state.values?.role ?? "USER";
+  // "List your turf" links here with ?role=TURF_OWNER, so that card is picked first
+  const roleFromLink = searchParams.get("role") === "TURF_OWNER" ? "TURF_OWNER" : "USER";
+  const selectedRole = state.values?.role ?? roleFromLink;
   // the Google button must know the picked role, so we keep it in state too
   const [role, setRole] = useState(selectedRole);
 
@@ -40,7 +43,7 @@ export default function RegisterForm() {
           // has-[:checked] styles the card when its radio is selected (pure CSS, no state needed)
           <label
             key={option.value}
-            className="cursor-pointer rounded-md border border-gray-300 p-3 text-sm has-[:checked]:border-green-700 has-[:checked]:bg-green-50"
+            className="cursor-pointer rounded-md border border-gray-300 p-3 text-sm has-[:checked]:border-brand-700 has-[:checked]:bg-brand-50"
           >
             <input
               type="radio"
@@ -103,14 +106,14 @@ export default function RegisterForm() {
       <button
         type="submit"
         disabled={pending}
-        className="rounded-md bg-green-700 py-2 font-medium text-white hover:bg-green-800 disabled:opacity-60"
+        className="rounded-md bg-brand-700 py-2 font-medium text-white hover:bg-brand-800 disabled:opacity-60"
       >
         {pending ? "Creating account..." : "Create account"}
       </button>
 
       <p className="text-center text-sm text-gray-600">
         Already have an account?{" "}
-        <Link href="/login" className="font-medium text-green-700 hover:underline">
+        <Link href="/login" className="font-medium text-brand-700 hover:underline">
           Login
         </Link>
       </p>

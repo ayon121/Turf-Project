@@ -13,11 +13,11 @@ export default function BookingItem({ booking, showPlayer, actions }: { booking:
   const paymentDeadline = booking.status === "APPROVED" && booking.paymentStatus === "UNPAID" ? booking.paymentDeadline : undefined;
 
   return (
-    <li className="flex flex-col gap-3 rounded-lg border bg-white p-3 sm:flex-row sm:items-center">
+    <li className="flex flex-col gap-3 rounded-xl border border-gray-200 bg-white p-3 transition duration-200 hover:border-brand-200 hover:shadow-md sm:flex-row sm:items-center">
       <TurfImage src={booking.turf.images[0]} alt={booking.turf.name} className="h-20 w-full rounded-md sm:w-28" />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Link href={`/turfs/${booking.turf._id}`} className="font-semibold hover:text-green-700">
+          <Link href={`/turfs/${booking.turf._id}`} className="font-semibold hover:text-brand-700">
             {booking.turf.name}
           </Link>
           <BookingStatusBadge status={booking.status} />

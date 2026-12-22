@@ -22,7 +22,7 @@ export default function OwnerBookingActions({ bookingId, status, paymentStatus }
       <div className="flex gap-2">
         {status === "PENDING" && (
           <>
-            <button type="submit" name="status" value="APPROVED" disabled={pending} className={`${buttonClass} bg-green-700 text-white hover:bg-green-800`}>
+            <button type="submit" name="status" value="APPROVED" disabled={pending} className={`${buttonClass} bg-brand-700 text-white hover:bg-brand-800`}>
               Approve
             </button>
             <button type="submit" name="status" value="REJECTED" disabled={pending} className={`${buttonClass} border border-red-200 text-red-700 hover:bg-red-50`}>

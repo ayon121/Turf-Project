@@ -46,7 +46,7 @@ export default function ProfileForm({ user }: { user: IUser }) {
       <button
         type="submit"
         disabled={pending}
-        className="self-start rounded-md bg-green-700 px-4 py-2 text-sm font-medium text-white hover:bg-green-800 disabled:opacity-60"
+        className="self-start rounded-md bg-brand-700 px-4 py-2 text-sm font-medium text-white hover:bg-brand-800 disabled:opacity-60"
       >
         {pending ? "Saving..." : "Save changes"}
       </button>

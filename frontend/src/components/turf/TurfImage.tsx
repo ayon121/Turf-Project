@@ -3,7 +3,7 @@
 export default function TurfImage({ src, alt, className = "" }: { src?: string; alt: string; className?: string }) {
   if (!src) {
     return (
-      <div className={`flex items-center justify-center bg-green-50 text-sm text-green-700 ${className}`}>
+      <div className={`flex items-center justify-center bg-brand-50 text-sm text-brand-700 ${className}`}>
         No photo
       </div>
     );

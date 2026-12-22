@@ -37,7 +37,7 @@ export default function UserRoleForm({ userId, role }: { userId: string; role: R
         </button>
       </div>
       {state.message && (
-        <p className={`text-xs ${state.success ? "text-green-700" : "text-red-600"}`}>{state.message}</p>
+        <p className={`text-xs ${state.success ? "text-brand-700" : "text-red-600"}`}>{state.message}</p>
       )}
     </form>
   );
