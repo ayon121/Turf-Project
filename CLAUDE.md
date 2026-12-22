@@ -142,7 +142,8 @@ frontend/
       turfs/                  # public list (filters in the URL, next/form) + [id] details with the slot picker (?date=)
         profile/              # shared by all roles: ProfileForm + SignInMethods (PasswordForm or SetPasswordForm)
     components/
-      Navbar.tsx              # server component, sticky, logout = <form action={logoutUser}>
+      Navbar.tsx              # server component, sticky, logout = <form action={logoutUser}>; below md a hamburger menu
+      NavLink.tsx, MobileMenu.tsx  # client: active link underline (usePathname), menu open/close (closes on navigation)
       Footer.tsx, Logo.tsx    # site footer (root layout) and the brand mark
       home/                   # 7 home sections: Hero (search), Sports, FeaturedTurfs (3 newest + See more), HowItWorks, Features, OwnerCta, FinalCta
       auth/RoleGate.tsx       # server-side role check (second safety net after proxy.ts)
@@ -166,7 +167,7 @@ frontend/
 - **New feature = new folder in `src/actions/<feature>/`.** Form mutations are `"use server"` actions with the signature `(prevState: ActionState, formData: FormData) => Promise<ActionState>`, used with `useActionState`. Data reads for server components are plain `server-only` functions that call `authFetch()`.
 - **Never put `"use server"` on a helper file** (`tokenHandlers.ts`, `auth.service.ts`, readers). Every export of a `"use server"` file becomes an endpoint the browser can call. `getCookie` would then leak the httpOnly token.
 - **`redirect()` must be outside `try/catch`.** It works by throwing.
-- **Theme:** colours live in `app/globals.css` `@theme`: `brand-*` (pitch green) and `accent-*` (tennis-ball lime). Use those names, never `green-*`. Animations: `animate-fade-up`, `animate-fade-in` and hover lifts (`hover:-translate-y-1 hover:shadow-lg`), all switched off by `prefers-reduced-motion`.
+- **Theme:** colours live in `app/globals.css` `@theme`: `brand-*` (pitch green) and `accent-*` (tennis-ball lime). Use those names, never `green-*`. Fonts: Geist for text, Plus Jakarta Sans (`font-display`, also all h1-h3) for headings and the navbar. Animations: `animate-fade-up`, `animate-fade-in` and hover lifts (`hover:-translate-y-1 hover:shadow-lg`), all switched off by `prefers-reduced-motion`.
 - Validation: one zod schema in `src/zod/`, used by `useClientValidation` (browser) and by the action (server). The backend validates a third time.
 - Pages that read cookies or fetch need a `<Suspense>` boundary (Cache Components). Each page folder has a `loading.tsx` with a skeleton shaped like that page (same title text, same layout), so navigation shows it at once and nothing jumps when data arrives.
 - Don't use `Date.now()` / `Math.random()` in server components (Next.js prerender error).
