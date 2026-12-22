@@ -19,6 +19,14 @@ export class QueryBuilder<T> {
     this.query = query;
   }
 
+  // fixed conditions built by the service, e.g. { isDeleted: false, sportType: "FOOTBALL" }.
+  // Use this instead of filter() on public lists, so only whitelisted fields are filtered.
+  where(conditions: QueryFilter<T>): this {
+    this.filterQuery = { ...this.filterQuery, ...conditions };
+    this.modelQuery = this.modelQuery.find(conditions);
+    return this;
+  }
+
   // exact match on any other query param, e.g. ?role=USER
   filter(): this {
     const filter = { ...this.query };
