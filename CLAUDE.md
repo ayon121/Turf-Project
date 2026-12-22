@@ -130,7 +130,7 @@ frontend/
       api/auth/google/        # route.ts -> backend Google; callback/route.ts swaps the code for tokens, sets cookies
       dashboard/
         layout.tsx            # loads profile on server, renders DashboardShell (sidebar)
-        loading.tsx           # spinner (also re-exported in every page folder for instant navigation)
+        loading.tsx           # fallback skeleton; every page folder has its own loading.tsx shaped like that page
         user/ owner/ admin/   # layout.tsx = RoleGate for that role, page.tsx = overview
         owner/turfs/          # My turfs list, new/, [id]/edit/ (TurfForm)
         user/bookings/        # My bookings (status tabs, Cancel)
@@ -150,7 +150,8 @@ frontend/
       booking/                # SlotDateForm, BookSlotForm, BookingItem, BookingStatusTabs, badges, Cancel / PayNow / Owner actions
       payment/                # PaymentItem, PaymentResult
       admin/                  # UserFilters, UserRoleForm, UserStatusButton
-      ui/                     # FormField, SelectField, TextAreaField, FormMessage, ErrorMessage, Pagination, Spinner
+      skeletons/Skeletons.tsx # Bone + page-shaped placeholders (lists, cards, forms, dashboard shell)
+      ui/                     # FormField, SelectField, TextAreaField, FormMessage, ErrorMessage, Pagination
     lib/config.ts, lib/roles.ts   # BACKEND_BASE_URL, dashboardPath per role, isSafeRedirect
     types/user.ts             # Role, IUser, ITokenUser, ApiResponse, ActionState
     types/turf.ts, lib/turf.ts    # ITurf, PageMeta; sport/sort options, formatHour, formatPrice
@@ -164,7 +165,7 @@ frontend/
 - **Never put `"use server"` on a helper file** (`tokenHandlers.ts`, `auth.service.ts`, readers). Every export of a `"use server"` file becomes an endpoint the browser can call. `getCookie` would then leak the httpOnly token.
 - **`redirect()` must be outside `try/catch`.** It works by throwing.
 - Validation: one zod schema in `src/zod/`, used by `useClientValidation` (browser) and by the action (server). The backend validates a third time.
-- Pages that read cookies or fetch need a `<Suspense>` boundary (Cache Components). Each dashboard page folder has a `loading.tsx` for this.
+- Pages that read cookies or fetch need a `<Suspense>` boundary (Cache Components). Each page folder has a `loading.tsx` with a skeleton shaped like that page (same title text, same layout), so navigation shows it at once and nothing jumps when data arrives.
 - Don't use `Date.now()` / `Math.random()` in server components (Next.js prerender error).
 - Google login: `GoogleButton` links to the route handler `app/api/auth/google/route.ts`. The callback route handler `app/api/auth/google/callback/route.ts` swaps the one-time code for the tokens (see the auth flow).
 

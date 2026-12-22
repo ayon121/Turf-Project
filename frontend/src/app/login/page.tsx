@@ -1,7 +1,7 @@
 import { Suspense } from "react";
 import type { Metadata } from "next";
 import LoginForm from "./LoginForm";
-import Spinner from "@/components/ui/Spinner";
+import { AuthFormSkeleton } from "@/components/skeletons/Skeletons";
 
 export const metadata: Metadata = { title: "Login - TurfBook" };
 
@@ -12,7 +12,7 @@ export default function LoginPage() {
         <h1 className="text-2xl font-bold">Welcome back</h1>
         <p className="mb-6 text-sm text-gray-600">Players, turf owners and admins all log in here.</p>
         {/* LoginForm reads ?redirect with useSearchParams, which needs a Suspense boundary */}
-        <Suspense fallback={<Spinner />}>
+        <Suspense fallback={<AuthFormSkeleton fields={2} />}>
           <LoginForm />
         </Suspense>
       </div>

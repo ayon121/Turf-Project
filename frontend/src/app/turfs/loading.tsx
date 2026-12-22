@@ -1,10 +1,12 @@
-// Placeholder cards while the turfs load (also gives the page its <Suspense> boundary)
+import { FiltersSkeleton, LoadingArea, PageHeading, TurfGridSkeleton } from "@/components/skeletons/Skeletons";
+
+// Same layout as the turf list: title, filter bar, card grid
 export default function TurfsLoading() {
   return (
-    <div className="mx-auto grid w-full max-w-6xl gap-5 px-4 py-8 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
-      {Array.from({ length: 6 }, (_, index) => (
-        <div key={index} className="h-72 animate-pulse rounded-lg bg-gray-200" />
-      ))}
-    </div>
+    <LoadingArea className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8">
+      <PageHeading title="Browse turfs" text="Find a turf and book an hourly slot." />
+      <FiltersSkeleton fields={6} />
+      <TurfGridSkeleton />
+    </LoadingArea>
   );
 }

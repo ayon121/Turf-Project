@@ -1,7 +1,14 @@
-import Spinner from "@/components/ui/Spinner";
+import { ListSkeleton, LoadingArea, PageHeading, StatCardsSkeleton } from "@/components/skeletons/Skeletons";
 
-// loading.tsx = automatic <Suspense> around every dashboard page.
-// While a page fetches its data on the server, the sidebar stays and this spinner shows.
+// loading.tsx = automatic <Suspense> around a dashboard page: the sidebar stays,
+// and gray placeholders show where the content will be while the server fetches it.
+// Most page folders have their own loading.tsx with the exact shape of that page.
 export default function DashboardLoading() {
-  return <Spinner fullPage />;
+  return (
+    <LoadingArea className="flex flex-col gap-6">
+      <PageHeading />
+      <StatCardsSkeleton />
+      <ListSkeleton rows={3} />
+    </LoadingArea>
+  );
 }
