@@ -84,6 +84,21 @@ const updateUserStatusService = async (targetUserId: string, isActive: IsActive,
     return user
 }
 
+// Admin overview numbers. countDocuments runs in MongoDB, so we never load all users into memory.
+const getUserStatsService = async () => {
+    const notDeleted = { isDelete: { $ne: true } }
+
+    const [total, players, owners, admins, blocked] = await Promise.all([
+        User.countDocuments(notDeleted),
+        User.countDocuments({ ...notDeleted, role: Role.USER }),
+        User.countDocuments({ ...notDeleted, role: Role.TURF_OWNER }),
+        User.countDocuments({ ...notDeleted, role: Role.ADMIN }),
+        User.countDocuments({ ...notDeleted, isActive: IsActive.BLOCKED }),
+    ])
+
+    return { total, players, owners, admins, blocked }
+}
+
 const getMe = async (userId: string) => {
     const user = await User.findById(userId)
 
@@ -101,6 +116,7 @@ export const UserServices = {
     updateMyProfileService,
     updateUserRoleService,
     updateUserStatusService,
+    getUserStatsService,
     getMe
 }
 

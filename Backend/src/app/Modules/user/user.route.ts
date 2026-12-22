@@ -23,5 +23,6 @@ Userrouter.patch("/me", checkAuth(...Object.values(Role)), validateRequest(updat
 
 // admin only
 Userrouter.get("/all-users", checkAuth(Role.ADMIN), UserControllers.getAllUser)
+Userrouter.get("/stats", checkAuth(Role.ADMIN), UserControllers.getUserStats)
 Userrouter.patch("/:id/role", checkAuth(Role.ADMIN), validateRequest(updateRoleZodSchema), UserControllers.updateUserRole)
 Userrouter.patch("/:id/status", checkAuth(Role.ADMIN), validateRequest(updateStatusZodSchema), UserControllers.updateUserStatus)

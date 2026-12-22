@@ -27,6 +27,17 @@ const getAllUser = catchAsync(async (req: Request, res: Response) => {
     })
 })
 
+const getUserStats = catchAsync(async (req: Request, res: Response) => {
+    const stats = await UserServices.getUserStatsService()
+
+    sendResponse(res, {
+        success: true,
+        statusCode: 200,
+        message: "User stats retrieved successfully",
+        data: stats,
+    })
+})
+
 const getMe = catchAsync(async (req: Request, res: Response) => {
     const user = await UserServices.getMe((req.user as JwtPayload).userId);
 
@@ -74,6 +85,7 @@ const updateUserStatus = catchAsync(async (req: Request, res: Response) => {
 export const UserControllers = {
     createUser,
     getAllUser,
+    getUserStats,
     getMe,
     updateMyProfile,
     updateUserRole,
