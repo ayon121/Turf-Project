@@ -72,12 +72,16 @@ Backend/
         routes/index.ts       # mounts every module under /api/v1
         auth/                 # login, logout, refresh token, reset password, Google (+ one-time code exchange)
         user/                 # register, me, admin user management
+        turf/                 # owner CRUD (ownership checked in service), public list + details
+        booking/              # hourly slots, book, cancel, owner approve/reject/complete, stats, admin list
       utils/
-        QueryBuilder.ts       # server-side search, filter, sort, pagination
+        QueryBuilder.ts       # server-side search, filter, sort, pagination; where() = server-built conditions for public lists
         jwt.ts, usertoken.ts  # create / verify tokens, assertUserCanLogin
         googleState.ts        # build + check the OAuth state { role, redirect }
         setcookie.ts          # shared cookie options, set + clear auth cookies
         seedUsers.ts          # creates the admin + demo player + demo owner from env (skips existing emails)
+        seedTurfs.ts          # 2 extra demo owners + 9 demo turfs (skips a turf that owner already has by name)
+        dhakaTime.ts          # today / current hour in Bangladesh time (UTC+6), addDays, isRealDate
         sendResponse.ts, catchAsync.ts, constants.ts
 frontend/
   src/
@@ -96,9 +100,21 @@ frontend/
         getProfile.ts         # server-only: GET /user/me, wrapped in React cache()
       admindashboard/
         getUserStats.ts       # server-only: GET /user/stats
+      turf/
+        getTurfs.ts, getTurfById.ts            # server-only, public reads (getTurfById: null -> 404)
+        getMyTurfs.ts, getMyTurfStats.ts        # server-only, owner reads (authFetch)
+        createTurf.ts, updateTurf.ts, deleteTurf.ts  # "use server" actions (updateTurf.bind(null, id))
+        turfForm.helpers.ts   # server-only: read the turf form fields
+      booking/
+        getSlots.ts           # server-only, public: GET /booking/slots/:turfId?date=
+        getMyBookings.ts      # server-only: getBookingList(path) for player / owner / admin lists
+        getBookingStats.ts    # server-only: GET /booking/stats (counts per status, per role)
+        createBooking.ts, cancelBooking.ts, updateBookingStatus.ts  # "use server" actions
     zod/
       zodValidator.ts         # schema -> { success, data } | { success: false, errors: { field: msg } }
       auth.validation.ts      # login, register, profile, password schemas (same rules as backend)
+      turf.validation.ts      # turf form schema (z.coerce numbers, image URLs comma separated, checked in the browser before submit)
+      booking.validation.ts   # turfId, date, startHour (z.coerce)
     hooks/useClientValidation.ts  # runs the same zod schema in the browser before the action is sent
     app/
       login/, register/       # page.tsx (server) + Form.tsx (client, useActionState) inside <Suspense>
@@ -107,15 +123,24 @@ frontend/
         layout.tsx            # loads profile on server, renders DashboardShell (sidebar)
         loading.tsx           # spinner (also re-exported in every page folder for instant navigation)
         user/ owner/ admin/   # layout.tsx = RoleGate for that role, page.tsx = overview
+        owner/turfs/          # My turfs list, new/, [id]/edit/ (TurfForm)
+        user/bookings/        # My bookings (status tabs, Cancel)
+        owner/bookings/       # requests on own turfs (Approve / Reject / Mark completed)
+        admin/bookings/       # all bookings, read only
+      turfs/                  # public list (filters in the URL, next/form) + [id] details with the slot picker (?date=)
         profile/              # shared by all roles: ProfileForm + SignInMethods (PasswordForm or SetPasswordForm)
     components/
       Navbar.tsx              # server component, logout = <form action={logoutUser}>
       auth/RoleGate.tsx       # server-side role check (second safety net after proxy.ts)
       auth/GoogleButton.tsx   # link to /api/auth/google with the role + redirect
       dashboard/              # DashboardShell (menu per role), StatCard, EmptyState
-      ui/                     # FormField, FormMessage, Spinner
+      turf/                   # TurfCard, TurfFilters, TurfForm, TurfImage, DeleteTurfButton
+      booking/                # SlotDateForm, BookSlotForm, BookingItem, BookingStatusTabs, badges, Cancel / Owner actions
+      ui/                     # FormField, SelectField, TextAreaField, FormMessage, ErrorMessage, Pagination, Spinner
     lib/config.ts, lib/roles.ts   # BACKEND_BASE_URL, dashboardPath per role, isSafeRedirect
     types/user.ts             # Role, IUser, ITokenUser, ApiResponse, ActionState
+    types/turf.ts, lib/turf.ts    # ITurf, PageMeta; sport/sort options, formatHour, formatPrice
+    types/booking.ts, lib/booking.ts, lib/bookingQuery.ts  # IBooking, ISlotDay; status labels/colors, formatDate
 ```
 
 ### Frontend pattern
@@ -201,6 +226,21 @@ Throw `new AppError(statusCode, message)` for expected errors. The global error 
 | GET | `/auth/google` | public | `?role=USER\|TURF_OWNER&redirect=/path` |
 | GET | `/auth/google/callback` | Google | redirects to frontend `/api/auth/google/callback?code=` |
 | POST | `/auth/google/exchange` | Next server | `{ code }` -> `{ accesstoken, refreshtoken, user }`, code works once, 60s |
+| GET | `/turf` | public | `?searchTerm=&sportType=&minPrice=&maxPrice=&sort=&page=&limit=`, whitelisted params only, deleted turfs hidden |
+| GET | `/turf/:id` | public | details + owner name/phone, 404 if deleted |
+| GET | `/turf/my-turfs` | TURF_OWNER | own turfs |
+| GET | `/turf/my-stats` | TURF_OWNER | `{ total }` |
+| POST | `/turf` | TURF_OWNER | owner is taken from the token, never the body |
+| PATCH | `/turf/:id` | TURF_OWNER | own turf only (403 otherwise), opening < closing checked with saved values |
+| DELETE | `/turf/:id` | TURF_OWNER, ADMIN | soft delete; owner: own turf only, admin: any |
+| GET | `/booking/slots/:turfId` | public | `?date=YYYY-MM-DD` (default today) -> `{ date, minDate, maxDate, pricePerHour, slots: [{ startHour, endHour, status: AVAILABLE/BOOKED/PAST }] }` |
+| POST | `/booking` | USER | `{ turfId, date, startHour }`; price from the turf, player from the token; 409 if the slot is taken |
+| GET | `/booking/my-bookings` | USER | own bookings, `?status=&page=&limit=` |
+| PATCH | `/booking/:id/cancel` | USER | own booking, PENDING/APPROVED, unpaid, slot not started |
+| GET | `/booking/owner-bookings` | TURF_OWNER | bookings on own turfs, `?status=&page=&limit=` |
+| PATCH | `/booking/:id/status` | TURF_OWNER | `{ status }`: PENDING -> APPROVED/REJECTED (before the slot), APPROVED -> COMPLETED (after the slot) |
+| GET | `/booking/stats` | any logged in | `{ total, PENDING, APPROVED, REJECTED, CANCELLED, COMPLETED }` for own bookings (admin: all) |
+| GET | `/booking` | ADMIN | all bookings, `?status=&page=&limit=` |
 
 List responses include `meta: { page, limit, total, totalPage }`.
 Error responses: `{ success: false, message, errorSources: [{ path, message }], err, stack }` (`err`/`stack` only in development).
@@ -223,6 +263,8 @@ Error responses: `{ success: false, message, errorSources: [{ path, message }], 
 | USER | player@turfbook.com | Player@1234 | `DEMO_USER_EMAIL` / `DEMO_USER_PASS` |
 | TURF_OWNER | owner@turfbook.com | Owner@1234 | `DEMO_OWNER_EMAIL` / `DEMO_OWNER_PASS` |
 
+Extra demo owners from `seedTurfs.ts` (password = `DEMO_OWNER_PASS`): rahim.owner@turfbook.com, karim.owner@turfbook.com. Together the 3 owners have 9 demo turfs.
+
 (`player@turfbook.test` / `owner@turfbook.test` are older accounts made while testing register.)
 
 Change these before submission and list the real ones in the README (the brief asks for a test login per role).
@@ -243,7 +285,7 @@ Note the existing spelling `Jwt_REFRESH_EXPRIES` is intentional (kept from the o
 **1. Roles and dashboards**
 - [x] 3 roles with different permissions
 - [x] Each role lands on its own dashboard with its own menu and data (one login page)
-- [ ] Dashboards show real DB data incl. a stats overview (admin: done; user/owner: after Booking/Turf)
+- [x] Dashboards show real DB data incl. a stats overview (users, turfs, booking counts per role)
 - [x] Admin APIs: view all users, change role, block user (UI pending)
 
 **2. Authentication and JWT**
@@ -254,17 +296,17 @@ Note the existing spelling `Jwt_REFRESH_EXPRIES` is intentional (kept from the o
 - [x] Secrets in env vars. [ ] README explains token storage
 
 **3. CRUD**
-- [ ] Full CRUD on at least 2 collections (Turf, Booking)
-- [ ] Users edit/delete only their own data; server checks ownership
-- [ ] Main listing (turfs): server-side search, filter, sort, pagination (QueryBuilder ready)
-- [ ] Client + server validation
+- [x] Full CRUD on at least 2 collections (Turf; Booking: create, read, status update, cancel)
+- [x] Users edit/delete only their own data; server checks ownership (Turf, Booking)
+- [x] Main listing (turfs): server-side search, filter, sort, pagination
+- [x] Client + server validation
 
 **4. Booking / checkout flow**
-- [ ] Browse -> details page -> book slot -> pay (SSLCommerz sandbox) -> saved to DB
+- [ ] Browse -> details page -> book slot -> pay (SSLCommerz sandbox) -> saved to DB (booking done, payment next)
 - [ ] Payment verified on the server (SSLCommerz validation API) before the booking is confirmed
-- [ ] Status flow by the right role: Pending -> Paid -> Approved -> Completed / Cancelled
-- [ ] Business rule on the server: **no double booking** of the same turf + date + hour (unique index + check)
-- [ ] Users see booking history with payment status; admin sees all payments
+- [ ] Status flow by the right role: Pending -> Paid -> Approved -> Completed / Cancelled (done without Paid: player books + cancels, owner approves/rejects/completes)
+- [x] Business rule on the server: **no double booking** of the same turf + date + hour (unique index + check)
+- [ ] Users see booking history with payment status; admin sees all payments (history + all bookings done, payments next)
 
 **5. UI, deployment, code**
 - [ ] Responsive (mobile/tablet/desktop) with loading, empty and error states
@@ -276,8 +318,9 @@ Note the existing spelling `Jwt_REFRESH_EXPRIES` is intentional (kept from the o
 
 ## Planned modules (next work)
 
-- **Turf:** name, location, sportType, pricePerHour, images, openingHour, closingHour, owner (ref User), isDeleted. Owner CRUD own turfs; public list uses QueryBuilder.
-- **Booking:** turf, user, date, startHour (one-hour slots), amount, status, paymentStatus. Unique index on `{ turf, date, startHour }` for active bookings to prevent double booking.
+- **Turf:** done. Hours are whole numbers 0-24 (open 6, close 23 = last slot 22:00-23:00), which the Booking module uses for the hourly slots.
+- **Booking:** done. One booking = one hour. `date` is a "YYYY-MM-DD" string in Bangladesh time (`dhakaTime.ts`), so the server's timezone never shifts a day. `owner` and `amount` are copied from the turf at booking time. Partial unique index on `{ turf, date, startHour }` only for PENDING/APPROVED/COMPLETED (`slotHoldingStatuses`), so a rejected or cancelled slot can be booked again; the service also checks first for a friendly 409. Bookings up to 30 days ahead. `paymentStatus` is UNPAID until the payment module; a PAID booking cannot be cancelled online.
+  - Payment plan: probably require `paymentStatus: PAID` before the owner can approve, so the flow becomes Pending -> Paid -> Approved.
 - **Payment:** booking, user, amount, transactionId, status, gatewayData. SSLCommerz init -> success/fail/cancel/IPN callbacks -> validate on server -> mark booking Paid.
 
 ## Task 2 (videos, after the project)
