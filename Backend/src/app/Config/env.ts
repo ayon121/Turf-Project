@@ -13,6 +13,10 @@ interface EnvConfig {
     BCRYPT_SALT: string,
     ADMIN_EMAIL: string,
     ADMIN_PASS: string,
+    DEMO_USER_EMAIL: string,
+    DEMO_USER_PASS: string,
+    DEMO_OWNER_EMAIL: string,
+    DEMO_OWNER_PASS: string,
     GOOGLE_CLIENT_ID : string,
     GOOGLE_CLIENT_SECRET : string,
     GOOGLE_CALLBACK_URL : string,
@@ -24,6 +28,7 @@ const requiredEnvVariables: (keyof EnvConfig)[] = [
     "PORT", "DB_URL", "NODE_ENV",
     "JWT_SECRET", "Jwt_ACCESS_EXPIRES", "Jwt_REFRESH_SECRET", "Jwt_REFRESH_EXPRIES",
     "BCRYPT_SALT", "ADMIN_EMAIL", "ADMIN_PASS",
+    "DEMO_USER_EMAIL", "DEMO_USER_PASS", "DEMO_OWNER_EMAIL", "DEMO_OWNER_PASS",
     "GOOGLE_CLIENT_ID", "GOOGLE_CLIENT_SECRET", "GOOGLE_CALLBACK_URL",
     "EXPRESS_SESSION_SECRET", "FRONTEND_URL",
 ];

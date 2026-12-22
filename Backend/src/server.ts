@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import { Server } from "http";
 import app from "./app";
 import { envVars } from "./app/Config/env";
-import { seedAdmin } from "./app/utils/seedAdmin";
+import { seedUsers } from "./app/utils/seedUsers";
 
 let server: Server;
 
@@ -24,7 +24,7 @@ const startServer = async () => {
 
 (async () => {
     await startServer()
-    await seedAdmin()
+    await seedUsers()
 })()
 
 // Close the server first so running requests can finish, then exit
