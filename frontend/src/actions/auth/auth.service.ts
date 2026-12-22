@@ -37,6 +37,28 @@ export const loginAndSaveTokens = async (email: string, password: string): Promi
   return { success: true, user };
 };
 
+// Google login, last step: swap the one-time code from the backend for the tokens
+// (server-to-server, so the tokens never appear in the browser URL), then store them.
+export const exchangeGoogleCodeAndSaveTokens = async (code: string): Promise<LoginResult> => {
+  const res = await fetch(`${BACKEND_BASE_URL}/auth/google/exchange`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ code }),
+    cache: "no-store",
+  });
+
+  const result: ApiResponse<{ accesstoken: string; refreshtoken: string; user: IUser }> = await res.json();
+
+  if (!res.ok || !result.success) {
+    return { success: false, message: result.message || "Google login failed" };
+  }
+
+  await setCookie("accesstoken", result.data.accesstoken);
+  await setCookie("refreshtoken", result.data.refreshtoken);
+
+  return { success: true, user: result.data.user };
+};
+
 // fetch() to a private backend API with our access token in the Authorization header.
 // The backend's checkAuth middleware reads "Bearer <token>" and checks the role.
 export const authFetch = async (path: string, init: RequestInit = {}) => {

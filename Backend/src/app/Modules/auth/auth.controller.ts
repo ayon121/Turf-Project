@@ -6,6 +6,8 @@ import AppError from "../../ErrorHelpers/AppError";
 import { clearAuthCookie, setAuthCookie } from "../../utils/setcookie";
 import { JwtPayload } from "jsonwebtoken";
 import { CreateUserToken } from "../../utils/usertoken";
+import { parseGoogleState } from "../../utils/googleState";
+import { IUser } from "../user/user.interface";
 import { envVars } from "../../Config/env";
 import { catchAsync } from "../../utils/catchAsync";
 import passport from "passport";
@@ -82,26 +84,43 @@ const resetPassword = catchAsync(async (req: Request, res: Response) => {
     })
 })
 
+const setPassword = catchAsync(async (req: Request, res: Response) => {
+    await AuthServices.setPassword(req.body.newPassword, req.user as JwtPayload)
+
+    sendResponse(res, {
+        success: true,
+        statusCode: 200,
+        message: "Password set. You can now also log in with email and password",
+        data: null
+    })
+})
+
+// Google sent the user back and passport found/created the user.
+// Send the browser to the frontend with a one-time code (not the tokens, see auth.service.ts).
 const googleCallbackController = catchAsync(async (req: Request, res: Response) => {
-    // "state" carries the page the user wanted before login, e.g. "/booking"
-    let redirectTo = req.query.state ? req.query.state as string : ""
+    const user = req.user as IUser | undefined
 
-    // only allow paths on our own frontend (blocks "//evil.com" style redirects)
-    if (!redirectTo.startsWith("/") || redirectTo.startsWith("//")) {
-        redirectTo = "/"
-    }
-
-    const user = req.user;
-
-    if (!user) {
+    if (!user?._id) {
         throw new AppError(404, "User not found")
     }
 
-    const tokenInfo = CreateUserToken(user)
+    const { redirect } = parseGoogleState(req.query.state)
+    const code = AuthServices.createGoogleLoginCode(user._id.toString())
 
-    setAuthCookie(res, tokenInfo)
+    const params = new URLSearchParams({ code, redirect })
+    res.redirect(`${envVars.FRONTEND_URL}/api/auth/google/callback?${params.toString()}`)
+})
 
-    res.redirect(`${envVars.FRONTEND_URL}${redirectTo}`)
+// Called by the Next.js server (not the browser): swaps the one-time code for the JWTs
+const exchangeGoogleCode = catchAsync(async (req: Request, res: Response) => {
+    const { accesstoken, refreshtoken, user } = await AuthServices.exchangeGoogleLoginCode(req.body.code)
+
+    sendResponse(res, {
+        success: true,
+        statusCode: 200,
+        message: "User logged in successfully",
+        data: { accesstoken, refreshtoken, user }
+    })
 })
 
 export const AuthControllers = {
@@ -109,5 +128,7 @@ export const AuthControllers = {
     getNewAccessToken,
     logout,
     resetPassword,
-    googleCallbackController
+    setPassword,
+    googleCallbackController,
+    exchangeGoogleCode
 }

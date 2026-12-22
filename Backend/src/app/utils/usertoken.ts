@@ -5,11 +5,15 @@ import { IsActive, IUser } from "../Modules/user/user.interface";
 import { User } from "../Modules/user/user.model";
 import { createToken, verifyToken } from "./jwt";
 
+// authTime = when the user really logged in (password or Google), in seconds.
+// A refreshed access token keeps the original authTime, so we can ask for a
+// recent login before sensitive actions (set password), even after silent refreshes.
 export const CreateUserToken = (user: Partial<IUser>) => {
     const jwtPayload = {
         userId: user._id,
         email: user.email,
-        role: user.role
+        role: user.role,
+        authTime: Math.floor(Date.now() / 1000)
     }
     const accesstoken = createToken(jwtPayload, envVars.JWT_SECRET, envVars.Jwt_ACCESS_EXPIRES)
 
@@ -46,7 +50,8 @@ export const createNewAcessTokenWithRefreshToken = async (refreshToken: string) 
     const jwtPayload = {
         userId: isUserExist._id,
         email: isUserExist.email,
-        role: isUserExist.role
+        role: isUserExist.role,
+        authTime: verifiedRefreshToken.authTime // keep the real login time, see CreateUserToken
     }
 
     const accesstoken = createToken(jwtPayload, envVars.JWT_SECRET, envVars.Jwt_ACCESS_EXPIRES)

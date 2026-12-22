@@ -18,9 +18,9 @@ export default function PasswordForm() {
       action={formAction}
       onSubmit={onSubmit}
       noValidate
-      className="flex max-w-lg flex-col gap-4 rounded-lg border bg-white p-5"
+      className="flex flex-col gap-4"
     >
-      <h2 className="font-semibold">Change password</h2>
+      <h3 className="text-sm font-semibold">Change password</h3>
       <FormMessage success={state.success} message={state.message} />
       <FormField
         id="oldPassword"

@@ -4,8 +4,10 @@ import passport from "passport";
 import { Strategy as GoogleStrategy, Profile, VerifyCallback } from "passport-google-oauth20";
 
 import { User } from "../Modules/user/user.model";
-import { IsActive, Role } from "../Modules/user/user.interface";
+import { IsActive } from "../Modules/user/user.interface";
+import { Request } from "express";
 import { envVars } from "./env";
+import { parseGoogleState } from "../utils/googleState";
 import { Strategy as LocalStrategy } from "passport-local";
 import bcrypt from "bcryptjs";
 
@@ -55,20 +57,28 @@ passport.use(
     })
 )
 
-// Google login: find the user by email, or create a new USER on first login
+// Google login + register: find the user by email, or create one on first login.
+// passReqToCallback gives us "req", so we can read the role the user picked from the OAuth state.
 passport.use(
     new GoogleStrategy(
         {
             clientID: envVars.GOOGLE_CLIENT_ID,
             clientSecret: envVars.GOOGLE_CLIENT_SECRET,
-            callbackURL: envVars.GOOGLE_CALLBACK_URL
-        }, async (accessToken: string, refreshToken: string, profile: Profile, done: VerifyCallback) => {
+            callbackURL: envVars.GOOGLE_CALLBACK_URL,
+            passReqToCallback: true
+        }, async (req: Request, accessToken: string, refreshToken: string, profile: Profile, done: VerifyCallback) => {
 
             try {
                 const email = profile.emails?.[0].value;
 
                 if (!email) {
                     return done(null, false, { message: "No email found" })
+                }
+
+                // we link Google to an existing account by email, so the email must be proven,
+                // otherwise someone could take over an account with an unverified address
+                if (!profile._json.email_verified) {
+                    return done(null, false, { message: "Google email is not verified" })
                 }
 
                 let user = await User.findOne({ email })
@@ -85,11 +95,14 @@ passport.use(
                         await user.save()
                     }
                 } else {
+                    // new account: USER or TURF_OWNER, as picked on the frontend (never ADMIN)
+                    const { role } = parseGoogleState(req.query.state)
+
                     user = await User.create({
                         email,
                         name: profile.displayName,
                         picture: profile.photos?.[0].value,
-                        role: Role.USER,
+                        role,
                         isVerified: true,
                         auths: [
                             {
@@ -110,10 +123,9 @@ passport.use(
     )
 )
 
-// Google flow:
-// frontend /login?redirect=/booking -> backend /api/v1/auth/google?redirect=/booking
-// -> Google consent screen -> backend /api/v1/auth/google/callback?state=/booking
-// -> find or create user -> set JWT cookies -> redirect to frontend /booking
+// Google flow (full explanation in auth.route.ts):
+// frontend button -> backend /auth/google?role=&redirect= -> Google -> backend /auth/google/callback
+// -> find or create user -> one-time code -> frontend /api/auth/google/callback -> backend /auth/google/exchange
 
 passport.serializeUser((user: any, done: (err: any, id?: unknown) => void) => {
     done(null, user._id)

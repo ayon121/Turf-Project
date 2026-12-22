@@ -12,6 +12,8 @@ export interface IUser {
   isActive: "ACTIVE" | "INACTIVE" | "BLOCKED";
   isVerified: boolean;
   createdAt: string;
+  auths: { provider: "google" | "credentials"; providerid: string }[];
+  hasPassword: boolean; // only from GET /user/me: true -> "Change password", false -> "Set password"
 }
 
 // What is inside our JWT (Backend/src/app/utils/usertoken.ts -> CreateUserToken)
@@ -36,4 +38,5 @@ export interface ActionState {
   message?: string;
   errors?: Record<string, string>;
   values?: Record<string, string>; // typed values sent back, so the form is not emptied on error
+  needsRelogin?: boolean; // set password: the backend wants a fresh Google login first
 }

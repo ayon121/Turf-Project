@@ -1,7 +1,7 @@
 import { getProfile } from "@/actions/auth/getProfile";
 import { roleLabel } from "@/lib/roles";
 import ProfileForm from "./ProfileForm";
-import PasswordForm from "./PasswordForm";
+import SignInMethods from "./SignInMethods";
 
 // Shared by all roles. Updates go to PATCH /user/me, so a user can only ever edit their own profile.
 export default async function ProfilePage() {
@@ -17,7 +17,7 @@ export default async function ProfilePage() {
         </p>
       </div>
       <ProfileForm user={user} />
-      <PasswordForm />
+      <SignInMethods user={user} />
     </div>
   );
 }

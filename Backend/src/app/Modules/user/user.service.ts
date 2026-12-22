@@ -99,14 +99,17 @@ const getUserStatsService = async () => {
     return { total, players, owners, admins, blocked }
 }
 
+// hasPassword tells the profile page to show "Change password" or "Set password".
+// We read the hash only to turn it into true/false, the hash itself is never sent.
 const getMe = async (userId: string) => {
-    const user = await User.findById(userId)
+    const user = await User.findById(userId).select("+password")
 
     if (!user) {
         throw new AppError(404, "User not found")
     }
 
-    return user
+    const { password, ...rest } = user.toObject()
+    return { ...rest, hasPassword: !!password }
 };
 
 

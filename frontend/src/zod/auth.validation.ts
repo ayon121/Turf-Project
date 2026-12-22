@@ -52,3 +52,14 @@ export const resetPasswordZodSchema = z.object({
   oldPassword: z.string().min(1, { error: "Enter your current password" }),
   newPassword: passwordSchema,
 });
+
+// Google-only accounts: no old password to check, so new + confirm
+export const setPasswordZodSchema = z
+  .object({
+    newPassword: passwordSchema,
+    confirmPassword: z.string(),
+  })
+  .refine((data) => data.newPassword === data.confirmPassword, {
+    error: "Passwords do not match",
+    path: ["confirmPassword"],
+  });

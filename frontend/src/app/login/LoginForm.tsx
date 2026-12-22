@@ -10,12 +10,17 @@ import { isSafeRedirect } from "@/lib/roles";
 import { ActionState } from "@/types/user";
 import FormField from "@/components/ui/FormField";
 import FormMessage from "@/components/ui/FormMessage";
+import GoogleButton from "@/components/auth/GoogleButton";
+import OrDivider from "@/components/ui/OrDivider";
 
 const initialState: ActionState = { success: false };
 
 export default function LoginForm() {
   // /login?redirect=/dashboard/profile -> after login go back to /dashboard/profile
-  const redirect = useSearchParams().get("redirect");
+  const searchParams = useSearchParams();
+  const redirect = searchParams.get("redirect");
+  // the Google callback sends the user back here with ?error=google if something went wrong
+  const googleError = searchParams.get("error") === "google";
 
   // useActionState: runs the loginUser server action and gives us its returned state + a pending flag
   const [state, formAction, pending] = useActionState(loginUser, initialState);
@@ -25,6 +30,9 @@ export default function LoginForm() {
   return (
     <form action={formAction} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
       <FormMessage success={state.success} message={state.message} />
+      {googleError && !state.message && (
+        <FormMessage success={false} message="Google login failed or your account is blocked. Please try again." />
+      )}
 
       {/* the server action reads this to send the user back after login */}
       <input type="hidden" name="redirect" value={isSafeRedirect(redirect) ? redirect : ""} />
@@ -54,6 +62,10 @@ export default function LoginForm() {
       >
         {pending ? "Logging in..." : "Login"}
       </button>
+
+      <OrDivider />
+      {/* a NEW Google user created from the login page becomes a Player; owners pick their role on /register */}
+      <GoogleButton role="USER" redirect={redirect} label="Continue with Google" />
 
       <p className="text-center text-sm text-gray-600">
         No account?{" "}

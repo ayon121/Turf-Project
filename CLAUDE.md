@@ -70,11 +70,12 @@ Backend/
         multer.middleware.ts  # file upload (not used yet)
       Modules/
         routes/index.ts       # mounts every module under /api/v1
-        auth/                 # login, logout, refresh token, reset password, Google
+        auth/                 # login, logout, refresh token, reset password, Google (+ one-time code exchange)
         user/                 # register, me, admin user management
       utils/
         QueryBuilder.ts       # server-side search, filter, sort, pagination
         jwt.ts, usertoken.ts  # create / verify tokens, assertUserCanLogin
+        googleState.ts        # build + check the OAuth state { role, redirect }
         setcookie.ts          # shared cookie options, set + clear auth cookies
         seedUsers.ts          # creates the admin + demo player + demo owner from env (skips existing emails)
         sendResponse.ts, catchAsync.ts, constants.ts
@@ -89,7 +90,8 @@ frontend/
         registerUser.ts       # "use server" action: zod -> backend register -> auto login -> redirect
         logoutUser.ts         # "use server" action: delete cookies -> /login
         updateProfile.ts      # "use server" action: PATCH /user/me
-        resetPassword.ts      # "use server" action: POST /auth/reset-password
+        resetPassword.ts      # "use server" action: POST /auth/reset-password (change password)
+        setPassword.ts        # "use server" action: POST /auth/set-password (Google-only accounts)
         getUserInfo.ts        # server-only: { userId, email, role } from the token (no backend call)
         getProfile.ts         # server-only: GET /user/me, wrapped in React cache()
       admindashboard/
@@ -100,14 +102,16 @@ frontend/
     hooks/useClientValidation.ts  # runs the same zod schema in the browser before the action is sent
     app/
       login/, register/       # page.tsx (server) + Form.tsx (client, useActionState) inside <Suspense>
+      api/auth/google/        # route.ts -> backend Google; callback/route.ts swaps the code for tokens, sets cookies
       dashboard/
         layout.tsx            # loads profile on server, renders DashboardShell (sidebar)
         loading.tsx           # spinner (also re-exported in every page folder for instant navigation)
         user/ owner/ admin/   # layout.tsx = RoleGate for that role, page.tsx = overview
-        profile/              # shared by all roles: ProfileForm + PasswordForm
+        profile/              # shared by all roles: ProfileForm + SignInMethods (PasswordForm or SetPasswordForm)
     components/
       Navbar.tsx              # server component, logout = <form action={logoutUser}>
       auth/RoleGate.tsx       # server-side role check (second safety net after proxy.ts)
+      auth/GoogleButton.tsx   # link to /api/auth/google with the role + redirect
       dashboard/              # DashboardShell (menu per role), StatCard, EmptyState
       ui/                     # FormField, FormMessage, Spinner
     lib/config.ts, lib/roles.ts   # BACKEND_BASE_URL, dashboardPath per role, isSafeRedirect
@@ -122,7 +126,7 @@ frontend/
 - Validation: one zod schema in `src/zod/`, used by `useClientValidation` (browser) and by the action (server). The backend validates a third time.
 - Pages that read cookies or fetch need a `<Suspense>` boundary (Cache Components). Each dashboard page folder has a `loading.tsx` for this.
 - Don't use `Date.now()` / `Math.random()` in server components (Next.js prerender error).
-- Google login: not built on the frontend (owner's decision). The backend routes exist.
+- Google login: `GoogleButton` links to the route handler `app/api/auth/google/route.ts`. The callback route handler `app/api/auth/google/callback/route.ts` swaps the one-time code for the tokens (see the auth flow).
 
 ### Module pattern (backend)
 
@@ -163,14 +167,27 @@ Throw `new AppError(statusCode, message)` for expected errors. The global error 
 7. The dashboard layouts double check on the server: `app/dashboard/layout.tsx` calls `getProfile()` (an invalid token -> `/login`) and `RoleGate` checks the role.
 8. Logout = the `logoutUser` action deletes both cookies.
 9. The backend still sets its own cookies on `/auth/login` and supports cookie auth (Postman etc.). With the server-action design the browser never talks to the backend directly, so CORS barely matters.
-10. Google (backend only, no frontend yet): `GET /api/v1/auth/google?redirect=/some-page`.
+10. **Google login / register (players and turf owners only):**
+    1. The button links to Next `/api/auth/google?role=USER|TURF_OWNER&redirect=/page`, which redirects to backend `/auth/google`.
+    2. The backend puts `{ role, redirect }` in the OAuth `state` (`utils/googleState.ts`). ADMIN is never allowed, so it falls back to USER. Unsafe redirects are dropped.
+    3. Google sends the user back to backend `/auth/google/callback`. The passport Google strategy finds the user by email (linking Google to an existing account) or creates one with the role from `state`. Blocked users go to `/login?error=google`.
+    4. The backend redirects to Next `/api/auth/google/callback?code=...` with a **random one-time code (60s, in memory)**, never with the tokens. Tokens in a URL would leak into history and logs.
+    5. That route handler calls backend `POST /auth/google/exchange` server-to-server, gets the tokens, sets the same httpOnly cookies as normal login, and redirects by role.
+    - The login page button creates a Player for a new Google user. The register page button uses the picked role.
+    - The Google strategy only accepts emails Google marks `email_verified`, because it links accounts by email.
+11. **Sign-in methods (profile page, `SignInMethods.tsx`):**
+    - `GET /user/me` returns `hasPassword` (true/false, never the hash) and `auths` (`credentials`, `google`).
+    - If the account has a password, the page shows **Change password** (`POST /auth/reset-password`, needs the current password).
+    - If the account is Google-only, it shows **Set password** (`POST /auth/set-password`, new + confirm). After that, both login methods work, and `credentials` is added to `auths`.
+    - Set password needs a **recent login (10 min)**. With no old password to check, a stolen session cookie alone must not be able to set one. The JWT carries `authTime` (the real login time), and a refreshed access token keeps the original `authTime`. If the login is too old, the backend returns 401 and the form shows "Log in with Google again".
+    - No Google linked yet: the "Link Google account" button. A Google login with the same verified email links it automatically.
 
 ## API (base `/api/v1`)
 
 | Method | Route | Access | Notes |
 |---|---|---|---|
 | POST | `/user/register` | public | body: name, email, password, role?(USER/TURF_OWNER), phone?, address? |
-| GET | `/user/me` | any logged in | own profile |
+| GET | `/user/me` | any logged in | own profile + `hasPassword` |
 | PATCH | `/user/me` | any logged in | name, phone, address, picture only |
 | GET | `/user/all-users` | ADMIN | `?searchTerm=&role=&isActive=&sort=&page=&limit=` |
 | GET | `/user/stats` | ADMIN | `{ total, players, owners, admins, blocked }` (not deleted users) |
@@ -179,9 +196,11 @@ Throw `new AppError(statusCode, message)` for expected errors. The global error 
 | POST | `/auth/login` | public | `{ email, password }` |
 | POST | `/auth/refresh-token` | cookie | new access token |
 | POST | `/auth/logout` | public | clears cookies |
-| POST | `/auth/reset-password` | any logged in | `{ oldPassword, newPassword }` |
-| GET | `/auth/google` | public | `?redirect=/path` |
-| GET | `/auth/google/callback` | Google | sets cookies, redirects to frontend |
+| POST | `/auth/reset-password` | any logged in | `{ oldPassword, newPassword }` (change password) |
+| POST | `/auth/set-password` | any logged in | `{ newPassword, confirmPassword }`, only if no password yet, login in the last 10 min |
+| GET | `/auth/google` | public | `?role=USER\|TURF_OWNER&redirect=/path` |
+| GET | `/auth/google/callback` | Google | redirects to frontend `/api/auth/google/callback?code=` |
+| POST | `/auth/google/exchange` | Next server | `{ code }` -> `{ accesstoken, refreshtoken, user }`, code works once, 60s |
 
 List responses include `meta: { page, limit, total, totalPage }`.
 Error responses: `{ success: false, message, errorSources: [{ path, message }], err, stack }` (`err`/`stack` only in development).
@@ -228,7 +247,7 @@ Note the existing spelling `Jwt_REFRESH_EXPRIES` is intentional (kept from the o
 - [x] Admin APIs: view all users, change role, block user (UI pending)
 
 **2. Authentication and JWT**
-- [x] Email/password register + login, Google login (backend)
+- [x] Email/password register + login, Google login/register for player + owner (needs real `GOOGLE_CLIENT_ID/SECRET`)
 - [x] JWT issued on login, verified by middleware on private APIs
 - [x] Role middleware blocks wrong roles even with a valid token
 - [x] Frontend private routes + redirect back to the intended page after login (`proxy.ts` + `?redirect=`)

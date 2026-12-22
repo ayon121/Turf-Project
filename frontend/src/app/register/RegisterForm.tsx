@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { registerUser } from "@/actions/auth/registerUser";
@@ -10,6 +10,8 @@ import { isSafeRedirect } from "@/lib/roles";
 import { ActionState } from "@/types/user";
 import FormField from "@/components/ui/FormField";
 import FormMessage from "@/components/ui/FormMessage";
+import GoogleButton from "@/components/auth/GoogleButton";
+import OrDivider from "@/components/ui/OrDivider";
 
 const initialState: ActionState = { success: false };
 
@@ -24,6 +26,8 @@ export default function RegisterForm() {
   const { clientErrors, onSubmit } = useClientValidation(registerValidationZodSchema);
   const errors = { ...state.errors, ...clientErrors };
   const selectedRole = state.values?.role ?? "USER";
+  // the Google button must know the picked role, so we keep it in state too
+  const [role, setRole] = useState(selectedRole);
 
   return (
     <form action={formAction} onSubmit={onSubmit} noValidate className="flex flex-col gap-4">
@@ -43,6 +47,7 @@ export default function RegisterForm() {
               name="role"
               value={option.value}
               defaultChecked={selectedRole === option.value}
+              onChange={() => setRole(option.value)}
               className="sr-only"
             />
             <span className="block font-semibold">{option.title}</span>
@@ -51,6 +56,13 @@ export default function RegisterForm() {
         ))}
       </fieldset>
       {errors.role && <p className="text-xs text-red-600">{errors.role}</p>}
+
+      <GoogleButton
+        role={role}
+        redirect={redirect}
+        label={`Sign up with Google as ${role === "TURF_OWNER" ? "Turf Owner" : "Player"}`}
+      />
+      <OrDivider />
 
       <FormField id="name" name="name" label="Full name" defaultValue={state.values?.name} error={errors.name} />
       <FormField
