@@ -31,7 +31,7 @@ Players book hourly slots, turf owners list turfs and approve bookings, and the 
 | Database | MongoDB with Mongoose 9 |
 | Auth | JWT (access + refresh) in httpOnly cookies, passport-local, passport-google-oauth20, bcryptjs |
 | Validation | zod 4 |
-| Payment | SSLCommerz (sandbox), planned |
+| Payment | SSLCommerz sandbox (init + validation API, plain `fetch`), node-cron for the hourly cleanup |
 
 ## Commands
 
@@ -74,6 +74,9 @@ Backend/
         user/                 # register, me, admin user management
         turf/                 # owner CRUD (ownership checked in service), public list + details
         booking/              # hourly slots, book, cancel, owner approve/reject/complete, stats, admin list
+                              # booking.cron.ts: every hour cancels approved bookings not paid before paymentDeadline
+        payment/              # init (player), success/fail/cancel/IPN callbacks, my payments, all payments (admin)
+        sslCommerz/           # sslPaymentInit() -> GatewayPageURL, validatePayment(val_id) -> validation API answer
       utils/
         QueryBuilder.ts       # server-side search, filter, sort, pagination; where() = server-built conditions for public lists
         jwt.ts, usertoken.ts  # create / verify tokens, assertUserCanLogin
@@ -81,7 +84,7 @@ Backend/
         setcookie.ts          # shared cookie options, set + clear auth cookies
         seedUsers.ts          # creates the admin + demo player + demo owner from env (skips existing emails)
         seedTurfs.ts          # 2 extra demo owners + 9 demo turfs (skips a turf that owner already has by name)
-        dhakaTime.ts          # today / current hour in Bangladesh time (UTC+6), addDays, isRealDate
+        dhakaTime.ts          # today / current hour in Bangladesh time (UTC+6), addDays, isRealDate, hasSlotStarted, isSlotOver
         sendResponse.ts, catchAsync.ts, constants.ts
 frontend/
   src/
@@ -110,6 +113,9 @@ frontend/
         getMyBookings.ts      # server-only: getBookingList(path) for player / owner / admin lists
         getBookingStats.ts    # server-only: GET /booking/stats (counts per status, per role)
         createBooking.ts, cancelBooking.ts, updateBookingStatus.ts  # "use server" actions
+      payment/
+        initPayment.ts        # "use server": POST /payment/init/:bookingId, then redirect() to the SSLCommerz page
+        getPayments.ts        # server-only: my payments (player), all payments (admin)
     zod/
       zodValidator.ts         # schema -> { success, data } | { success: false, errors: { field: msg } }
       auth.validation.ts      # login, register, profile, password schemas (same rules as backend)
@@ -127,6 +133,8 @@ frontend/
         user/bookings/        # My bookings (status tabs, Cancel)
         owner/bookings/       # requests on own turfs (Approve / Reject / Mark completed)
         admin/bookings/       # all bookings, read only
+        user/payments/, admin/payments/  # payment attempts (own / all)
+      payment/success|fail|cancel/  # result pages the backend redirects to after SSLCommerz
       turfs/                  # public list (filters in the URL, next/form) + [id] details with the slot picker (?date=)
         profile/              # shared by all roles: ProfileForm + SignInMethods (PasswordForm or SetPasswordForm)
     components/
@@ -135,12 +143,14 @@ frontend/
       auth/GoogleButton.tsx   # link to /api/auth/google with the role + redirect
       dashboard/              # DashboardShell (menu per role), StatCard, EmptyState
       turf/                   # TurfCard, TurfFilters, TurfForm, TurfImage, DeleteTurfButton
-      booking/                # SlotDateForm, BookSlotForm, BookingItem, BookingStatusTabs, badges, Cancel / Owner actions
+      booking/                # SlotDateForm, BookSlotForm, BookingItem, BookingStatusTabs, badges, Cancel / PayNow / Owner actions
+      payment/                # PaymentItem, PaymentResult
       ui/                     # FormField, SelectField, TextAreaField, FormMessage, ErrorMessage, Pagination, Spinner
     lib/config.ts, lib/roles.ts   # BACKEND_BASE_URL, dashboardPath per role, isSafeRedirect
     types/user.ts             # Role, IUser, ITokenUser, ApiResponse, ActionState
     types/turf.ts, lib/turf.ts    # ITurf, PageMeta; sport/sort options, formatHour, formatPrice
-    types/booking.ts, lib/booking.ts, lib/bookingQuery.ts  # IBooking, ISlotDay; status labels/colors, formatDate
+    types/booking.ts, lib/booking.ts, lib/bookingQuery.ts  # IBooking, ISlotDay; status labels/colors, formatDate, formatDeadline
+    types/payment.ts          # IPayment, TransactionStatus
 ```
 
 ### Frontend pattern
@@ -241,6 +251,12 @@ Throw `new AppError(statusCode, message)` for expected errors. The global error 
 | PATCH | `/booking/:id/status` | TURF_OWNER | `{ status }`: PENDING -> APPROVED/REJECTED (before the slot), APPROVED -> COMPLETED (after the slot) |
 | GET | `/booking/stats` | any logged in | `{ total, PENDING, APPROVED, REJECTED, CANCELLED, COMPLETED }` for own bookings (admin: all) |
 | GET | `/booking` | ADMIN | all bookings, `?status=&page=&limit=` |
+| POST | `/payment/init/:bookingId` | USER | own booking, APPROVED, UNPAID, before `paymentDeadline`, slot not started -> `{ paymentUrl, transactionId }` |
+| POST | `/payment/success` | SSLCommerz | body `tran_id, val_id`; validated with the validation API, then redirect to frontend `/payment/success` (or `/fail`) |
+| POST | `/payment/fail`, `/payment/cancel` | SSLCommerz | marks the PENDING attempt FAILED / CANCELLED, redirect to the frontend page |
+| POST | `/payment/validate-payment` | SSLCommerz IPN | same validation as success, safe to run twice; needs a public backend URL |
+| GET | `/payment/my-payments` | USER | own payment attempts |
+| GET | `/payment` | ADMIN | all payments (`gatewayData` not included) |
 
 List responses include `meta: { page, limit, total, totalPage }`.
 Error responses: `{ success: false, message, errorSources: [{ path, message }], err, stack }` (`err`/`stack` only in development).
@@ -248,8 +264,8 @@ Error responses: `{ success: false, message, errorSources: [{ path, message }], 
 ## Environment variables
 
 `Backend/.env` (copy from `Backend/.env.example`, all are required):
-`PORT, DB_URL, NODE_ENV, JWT_SECRET, Jwt_ACCESS_EXPIRES, Jwt_REFRESH_SECRET, Jwt_REFRESH_EXPRIES, BCRYPT_SALT, ADMIN_EMAIL, ADMIN_PASS, DEMO_USER_EMAIL, DEMO_USER_PASS, DEMO_OWNER_EMAIL, DEMO_OWNER_PASS, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_CALLBACK_URL, EXPRESS_SESSION_SECRET, FRONTEND_URL`
-(SSLCommerz keys get added with the payment module: store id, store password, sandbox flag.)
+`PORT, DB_URL, NODE_ENV, JWT_SECRET, Jwt_ACCESS_EXPIRES, Jwt_REFRESH_SECRET, Jwt_REFRESH_EXPRIES, BCRYPT_SALT, ADMIN_EMAIL, ADMIN_PASS, DEMO_USER_EMAIL, DEMO_USER_PASS, DEMO_OWNER_EMAIL, DEMO_OWNER_PASS, GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, GOOGLE_CALLBACK_URL, EXPRESS_SESSION_SECRET, FRONTEND_URL, BACKEND_URL, SSL_STORE_ID, SSL_STORE_PASS, SSL_PAYMENT_API, SSL_VALIDATION_API, SSL_IPN_URL`
+(SSLCommerz uses the sandbox store for local and production. `BACKEND_URL` builds the success/fail/cancel callback URLs; in production it must be the public Render URL, and so must `SSL_IPN_URL`.)
 
 `frontend/.env.local` (copy from `frontend/.env.example`): `BACKEND_API_URL=http://localhost:5000/api/v1` (server-only, no `NEXT_PUBLIC_`)
 
@@ -302,11 +318,11 @@ Note the existing spelling `Jwt_REFRESH_EXPRIES` is intentional (kept from the o
 - [x] Client + server validation
 
 **4. Booking / checkout flow**
-- [ ] Browse -> details page -> book slot -> pay (SSLCommerz sandbox) -> saved to DB (booking done, payment next)
-- [ ] Payment verified on the server (SSLCommerz validation API) before the booking is confirmed
-- [ ] Status flow by the right role: Pending -> Paid -> Approved -> Completed / Cancelled (done without Paid: player books + cancels, owner approves/rejects/completes)
+- [x] Browse -> details page -> book slot -> owner approves -> pay (SSLCommerz sandbox) -> saved to DB
+- [x] Payment verified on the server (SSLCommerz validation API: status, tran_id, amount, currency) before the booking is marked PAID
+- [x] Status flow by the right role: Pending -> Approved (owner) -> Paid (player, within 1 hour) -> Completed (owner) / Rejected / Cancelled (player or cron)
 - [x] Business rule on the server: **no double booking** of the same turf + date + hour (unique index + check)
-- [ ] Users see booking history with payment status; admin sees all payments (history + all bookings done, payments next)
+- [x] Users see booking history with payment status; admin sees all payments
 
 **5. UI, deployment, code**
 - [ ] Responsive (mobile/tablet/desktop) with loading, empty and error states
@@ -320,8 +336,10 @@ Note the existing spelling `Jwt_REFRESH_EXPRIES` is intentional (kept from the o
 
 - **Turf:** done. Hours are whole numbers 0-24 (open 6, close 23 = last slot 22:00-23:00), which the Booking module uses for the hourly slots.
 - **Booking:** done. One booking = one hour. `date` is a "YYYY-MM-DD" string in Bangladesh time (`dhakaTime.ts`), so the server's timezone never shifts a day. `owner` and `amount` are copied from the turf at booking time. Partial unique index on `{ turf, date, startHour }` only for PENDING/APPROVED/COMPLETED (`slotHoldingStatuses`), so a rejected or cancelled slot can be booked again; the service also checks first for a friendly 409. Bookings up to 30 days ahead. `paymentStatus` is UNPAID until the payment module; a PAID booking cannot be cancelled online.
-  - Payment plan: probably require `paymentStatus: PAID` before the owner can approve, so the flow becomes Pending -> Paid -> Approved.
-- **Payment:** booking, user, amount, transactionId, status, gatewayData. SSLCommerz init -> success/fail/cancel/IPN callbacks -> validate on server -> mark booking Paid.
+  - The owner approves first, then the player pays (owner's choice). Approving sets `paymentDeadline` = now + 60 min. COMPLETED needs PAID.
+- **Payment:** done. One Payment document per attempt: booking, user, turf, amount (from the booking), transactionId, status (PENDING/PAID/FAILED/CANCELLED), paidAt, gatewayData (the validation answer as proof). The success redirect is never trusted alone: `confirmPaymentService` calls the validation API with `val_id` and compares tran_id, amount and currency with our record. Success and IPN can both arrive, so confirming is idempotent.
+  - **Cron** (`booking.cron.ts`, `0 * * * *`): approved + unpaid + `paymentDeadline` passed -> CANCELLED (slot free again). It skips a booking with a PENDING payment from the last 15 minutes (player is on the SSLCommerz page). The deadline is also checked when a payment starts, so a late player is blocked between two cron runs. On Render's free plan the server sleeps, so the cron only runs while it is awake; the init check still protects the rule.
+  - Sandbox test: Net Banking -> City Touch -> Success. Local IPN cannot reach localhost; the success redirect does the validation locally.
 
 ## Task 2 (videos, after the project)
 
