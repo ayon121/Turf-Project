@@ -21,23 +21,28 @@ export const CreateUserToken = (user: Partial<IUser>) => {
     }
 }
 
+// Throws if the account cannot be used. Shared by login, checkAuth and refresh token.
+export const assertUserCanLogin = (user: Partial<IUser>) => {
+    if (user.isDelete) {
+        throw new AppError(403, "User is deleted")
+    }
+    if (user.isActive === IsActive.BLOCKED || user.isActive === IsActive.INACTIVE) {
+        throw new AppError(403, `User is ${user.isActive}`)
+    }
+}
 
 export const createNewAcessTokenWithRefreshToken = async (refreshToken: string) => {
     const verifiedRefreshToken = verifyToken(refreshToken, envVars.Jwt_REFRESH_SECRET) as JwtPayload
 
-    const isUserExist = await User.findOne({ email: verifiedRefreshToken.email })
+    const isUserExist = await User.findById(verifiedRefreshToken.userId)
 
     if (!isUserExist) {
-        throw new AppError(500, "User Doesn't Exist")
+        throw new AppError(404, "User doesn't exist")
     }
 
-    if (isUserExist.isActive === IsActive.BLOCKED || isUserExist.isActive === IsActive.INACTIVE) {
-        throw new AppError(500, `User is ${isUserExist.isActive}`)
-    }
-    if (isUserExist.isDelete) {
-        throw new AppError(500, "User is Deleted")
-    }
+    assertUserCanLogin(isUserExist)
 
+    // role comes from the database, so a role change by the admin applies on the next refresh
     const jwtPayload = {
         userId: isUserExist._id,
         email: isUserExist.email,
@@ -47,5 +52,4 @@ export const createNewAcessTokenWithRefreshToken = async (refreshToken: string) 
     const accesstoken = createToken(jwtPayload, envVars.JWT_SECRET, envVars.Jwt_ACCESS_EXPIRES)
 
     return accesstoken
-
 }

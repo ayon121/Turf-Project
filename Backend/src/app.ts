@@ -1,4 +1,3 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 import cors from "cors";
 import cookie from "cookie-parser";
 import express, { Request, Response } from "express";
@@ -41,9 +40,10 @@ app.get("/", (req: Request, res: Response) => {
 })
 
 
-app.use(GlobalErrorHandler)
-
-
+// no route matched -> 404
 app.use(notFound)
+
+// error handler has 4 params (err, req, res, next) and must be the last middleware
+app.use(GlobalErrorHandler)
 
 export default app

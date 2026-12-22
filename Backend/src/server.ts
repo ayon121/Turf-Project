@@ -3,99 +3,50 @@ import mongoose from "mongoose";
 import { Server } from "http";
 import app from "./app";
 import { envVars } from "./app/Config/env";
-import { SeedSuperAdmin } from "./app/utils/SuperAdmin";
-
-
-
-
+import { seedAdmin } from "./app/utils/seedAdmin";
 
 let server: Server;
 
 const startServer = async () => {
     try {
-
         await mongoose.connect(envVars.DB_URL)
         console.log("Connected to DB!!");
 
         server = app.listen(envVars.PORT, () => {
             console.log(`Server is listening to port ${envVars.PORT}`);
         });
-
     } catch (error) {
-        console.log(error);
+        // No database = the app cannot work, so stop instead of running half-broken
+        console.log("Failed to start server", error);
+        process.exit(1)
     }
 }
 
-
-// ---------------- start server --- super admin check ---/
 (async () => {
     await startServer()
-    // for new server creates new super_admin
-    await SeedSuperAdmin()
+    await seedAdmin()
 })()
 
-
-process.on("SIGTERM", () => {
-    console.log("SIGTERM signal recieved... Server shutting down..");
-
-    if (server) {
-        server.close(() => {
-            process.exit(1)
-        });
-    }
-
-    process.exit(1)
-})
-
-process.on("SIGINT", () => {
-    console.log("SIGINT signal recieved... Server shutting down..");
+// Close the server first so running requests can finish, then exit
+const shutdown = (reason: string, exitCode: number) => {
+    console.log(`${reason}... Server shutting down..`);
 
     if (server) {
-        server.close(() => {
-            process.exit(1)
-        });
+        server.close(() => process.exit(exitCode));
+    } else {
+        process.exit(exitCode)
     }
+}
 
-    process.exit(1)
-})
-
+process.on("SIGTERM", () => shutdown("SIGTERM signal received", 0))
+process.on("SIGINT", () => shutdown("SIGINT signal received", 0))
 
 process.on("unhandledRejection", (err) => {
-    console.log("Unhandled Rejecttion detected... Server shutting down..", err);
-
-    if (server) {
-        server.close(() => {
-            process.exit(1)
-        });
-    }
-
-    process.exit(1)
+    console.log("Unhandled Rejection detected", err);
+    shutdown("Unhandled Rejection", 1)
 })
 
 process.on("uncaughtException", (err) => {
-    console.log("Uncaught Exception detected... Server shutting down..", err);
-
-    if (server) {
-        server.close(() => {
-            process.exit(1)
-        });
-    }
-
-    process.exit(1)
+    console.log("Uncaught Exception detected", err);
+    shutdown("Uncaught Exception", 1)
 })
-
-
-
-
-// Unhandler rejection error
-// Promise.reject(new Error("I forgot to catch this promise"))
-
-// Uncaught Exception Error
-// throw new Error("I forgot to handle this local erro")
-
-
-/**
- * unhandled rejection error
- * uncaught rejection error
- * signal termination sigterm
- */

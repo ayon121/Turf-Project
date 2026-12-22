@@ -1,23 +1,27 @@
 import { Router } from "express";
 import { UserControllers } from "./user.controller";
 import { validateRequest } from "../../Middlewares/validateRequest";
-import { createUserZodSchema } from "./user.validation";
-
+import {
+    createUserZodSchema,
+    updateProfileZodSchema,
+    updateRoleZodSchema,
+    updateStatusZodSchema,
+} from "./user.validation";
 import { checkAuth } from "../../Middlewares/CheckAuth";
 import { Role } from "./user.interface";
 
-
-
 export const Userrouter = Router()
 
+// Order matters: checkAuth first (who are you?), then validateRequest (is the body valid?)
 
-
-
- 
-Userrouter.get("/me", checkAuth(...Object.values(Role)), UserControllers.getMe)
+// public
 Userrouter.post("/register", validateRequest(createUserZodSchema), UserControllers.createUser)
-Userrouter.get("/all-users", checkAuth( Role.ADMIN, Role.SUPER_ADMIN) , UserControllers.getAllUser)
-Userrouter.patch("/:id", validateRequest(createUserZodSchema) , checkAuth(...Object.values(Role)) , UserControllers.UpdateUser)
 
+// any logged-in user
+Userrouter.get("/me", checkAuth(...Object.values(Role)), UserControllers.getMe)
+Userrouter.patch("/me", checkAuth(...Object.values(Role)), validateRequest(updateProfileZodSchema), UserControllers.updateMyProfile)
 
-
+// admin only
+Userrouter.get("/all-users", checkAuth(Role.ADMIN), UserControllers.getAllUser)
+Userrouter.patch("/:id/role", checkAuth(Role.ADMIN), validateRequest(updateRoleZodSchema), UserControllers.updateUserRole)
+Userrouter.patch("/:id/status", checkAuth(Role.ADMIN), validateRequest(updateStatusZodSchema), UserControllers.updateUserStatus)

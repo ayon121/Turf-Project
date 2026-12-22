@@ -4,45 +4,58 @@ import passport from "passport";
 import { Strategy as GoogleStrategy, Profile, VerifyCallback } from "passport-google-oauth20";
 
 import { User } from "../Modules/user/user.model";
-import { Role } from "../Modules/user/user.interface";
+import { IsActive, Role } from "../Modules/user/user.interface";
 import { envVars } from "./env";
 import { Strategy as LocalStrategy } from "passport-local";
 import bcrypt from "bcryptjs";
 
+// Returns an error message if the account cannot log in, otherwise null
+const getBlockedMessage = (user: { isDelete?: boolean, isActive?: IsActive }) => {
+    if (user.isDelete) return "User is deleted"
+    if (user.isActive === IsActive.BLOCKED || user.isActive === IsActive.INACTIVE) {
+        return `User is ${user.isActive}`
+    }
+    return null
+}
 
+// Email + password login
 passport.use(
     new LocalStrategy({
         usernameField: "email",
         passwordField: "password"
     }, async (email: string, password: string, done: any) => {
         try {
-            const isUserExist = await User.findOne({ email })
+            // password has select: false in the model, so ask for it here
+            const isUserExist = await User.findOne({ email }).select("+password")
             if (!isUserExist) {
-                return done(null, false, { message: "User Don't Exist" })
+                return done(null, false, { message: "User doesn't exist" })
             }
 
-            const isGoogleAuthenticated = isUserExist.auths.some(providersObject => providersObject.provider == "google")
-
-            if(isGoogleAuthenticated  && !isUserExist.password){
-                return done(null , false , {message : "You have Authenticated through Google Login"})
+            const blockedMessage = getBlockedMessage(isUserExist)
+            if (blockedMessage) {
+                return done(null, false, { message: blockedMessage })
             }
-            const isPasswordMatch = await bcrypt.compare(password as string, isUserExist.password as string)
+
+            if (!isUserExist.password) {
+                return done(null, false, { message: "You registered with Google. Please use Google login" })
+            }
+
+            const isPasswordMatch = await bcrypt.compare(password, isUserExist.password)
 
             if (!isPasswordMatch) {
-                return done(null , false , {message : "Incorrect Password"})
+                return done(null, false, { message: "Incorrect password" })
             }
 
-            return done(null , isUserExist)
-
+            return done(null, isUserExist)
 
         } catch (error) {
             console.log(error);
             done(error)
         }
-
     })
 )
 
+// Google login: find the user by email, or create a new USER on first login
 passport.use(
     new GoogleStrategy(
         {
@@ -55,12 +68,23 @@ passport.use(
                 const email = profile.emails?.[0].value;
 
                 if (!email) {
-                    return done(null, false, { mesaage: "No email found" })
+                    return done(null, false, { message: "No email found" })
                 }
 
                 let user = await User.findOne({ email })
 
-                if (!user) {
+                if (user) {
+                    const blockedMessage = getBlockedMessage(user)
+                    if (blockedMessage) {
+                        return done(null, false, { message: blockedMessage })
+                    }
+
+                    // user registered with email/password before -> link the Google account too
+                    if (!user.auths.some(auth => auth.provider === "google")) {
+                        user.auths.push({ provider: "google", providerid: profile.id })
+                        await user.save()
+                    }
+                } else {
                     user = await User.create({
                         email,
                         name: profile.displayName,
@@ -78,7 +102,6 @@ passport.use(
 
                 return done(null, user)
 
-
             } catch (error) {
                 console.log("Google Strategy Error", error);
                 return done(error)
@@ -87,12 +110,10 @@ passport.use(
     )
 )
 
-// frontend localhost:5173/login?redirect=/booking -> localhost:5000/api/v1/auth/google?redirect=/booking -> passport -> Google OAuth Consent -> gmail login -> successful -> callback url localhost:5000/api/v1/auth/google/callback -> db store -> token
-
-// Bridge == Google -> user db store -> token
-//Custom -> email , password, role : USER, name... -> registration -> DB -> 1 User create
-//Google -> req -> google -> successful : Jwt Token : Role , email -> DB - Store -> token - api access
-
+// Google flow:
+// frontend /login?redirect=/booking -> backend /api/v1/auth/google?redirect=/booking
+// -> Google consent screen -> backend /api/v1/auth/google/callback?state=/booking
+// -> find or create user -> set JWT cookies -> redirect to frontend /booking
 
 passport.serializeUser((user: any, done: (err: any, id?: unknown) => void) => {
     done(null, user._id)

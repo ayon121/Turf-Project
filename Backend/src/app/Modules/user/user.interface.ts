@@ -1,10 +1,10 @@
 import { Types } from "mongoose"
 
+// 3 roles of the app: a player books turfs, an owner lists turfs, an admin manages everything
 export enum Role {
-    SUPER_ADMIN = "SUPER_ADMIN",
-    ADMIN = "ADMIN",
     USER = "USER",
-    GUIDE = "GUIDE",
+    TURF_OWNER = "TURF_OWNER",
+    ADMIN = "ADMIN",
 }
 
 
@@ -16,14 +16,14 @@ export interface IAuthProvider {
 export enum IsActive {
     ACTIVE = "ACTIVE",
     INACTIVE = "INACTIVE",
-    BLOCKED= "BLOKED"
+    BLOCKED = "BLOCKED"
 }
 export interface IUser {
     _id ?: Types.ObjectId
     name : string,
-    email : string , 
+    email : string ,
     password ?: string,
-    phone ?: string , 
+    phone ?: string ,
     picture ?: string,
     address ?: string ,
     isDelete ?: boolean,
@@ -32,6 +32,4 @@ export interface IUser {
 
     auths : IAuthProvider[],
     role : Role,
-    bookings ?: Types.ObjectId[]
-    guides ?: Types.ObjectId[]
 }
