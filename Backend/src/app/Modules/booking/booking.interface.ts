@@ -2,8 +2,8 @@ import { Types } from "mongoose"
 
 // Who moves a booking to which status:
 // PENDING   -> created by the player, waiting for the owner
-// APPROVED  -> owner accepted it        REJECTED -> owner declined it
-// CANCELLED -> player cancelled it      COMPLETED -> owner marks it done after the slot is over
+// APPROVED  -> owner accepted it, the player has 1 hour to pay   REJECTED -> owner declined it
+// CANCELLED -> player cancelled it, or not paid in time (cron)   COMPLETED -> owner marks a paid booking done after the slot
 export enum BookingStatus {
     PENDING = "PENDING",
     APPROVED = "APPROVED",
@@ -33,4 +33,5 @@ export interface IBooking {
     amount: number,         // the turf price at booking time, never taken from the request
     status: BookingStatus,
     paymentStatus: PaymentStatus,
+    paymentDeadline?: Date, // set when the owner approves: pay before this time or the cron cancels it
 }

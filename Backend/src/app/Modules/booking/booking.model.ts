@@ -12,6 +12,7 @@ const BookingSchema = new Schema<IBooking>(
         amount: { type: Number, required: true, min: 0 },
         status: { type: String, enum: Object.values(BookingStatus), default: BookingStatus.PENDING },
         paymentStatus: { type: String, enum: Object.values(PaymentStatus), default: PaymentStatus.UNPAID },
+        paymentDeadline: { type: Date },
     },
     {
         timestamps: true,
@@ -31,5 +32,7 @@ BookingSchema.index(
 // "my bookings" and the owner's booking list
 BookingSchema.index({ user: 1, createdAt: -1 })
 BookingSchema.index({ owner: 1, status: 1 })
+// the hourly cron looks for approved, unpaid bookings past their deadline
+BookingSchema.index({ status: 1, paymentStatus: 1, paymentDeadline: 1 })
 
 export const Booking = model<IBooking>("Booking", BookingSchema)

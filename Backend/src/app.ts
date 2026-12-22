@@ -22,6 +22,8 @@ app.use(expressSession({
 app.use(passport.initialize())
 app.use(passport.session())
 app.use(express.json())
+// SSLCommerz posts its callbacks as an HTML form (x-www-form-urlencoded)
+app.use(express.urlencoded({ extended: true }))
 app.use(cookie())
 // credentials: true lets the browser send the httpOnly JWT cookies cross-origin
 app.use(cors({

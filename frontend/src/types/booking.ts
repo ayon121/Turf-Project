@@ -29,6 +29,7 @@ export interface IBooking {
   amount: number;
   status: BookingStatus;
   paymentStatus: PaymentStatus;
+  paymentDeadline?: string; // set when the owner approves: pay before this time
   createdAt: string;
 }
 

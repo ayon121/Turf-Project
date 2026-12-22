@@ -15,6 +15,7 @@ const menuByRole: Record<Role, MenuItem[]> = {
   USER: [
     { label: "Overview", href: dashboardPath.USER },
     { label: "My bookings", href: "/dashboard/user/bookings" },
+    { label: "My payments", href: "/dashboard/user/payments" },
     { label: "Profile", href: "/dashboard/profile" },
   ],
   TURF_OWNER: [
@@ -26,6 +27,7 @@ const menuByRole: Record<Role, MenuItem[]> = {
   ADMIN: [
     { label: "Overview", href: dashboardPath.ADMIN },
     { label: "All bookings", href: "/dashboard/admin/bookings" },
+    { label: "Payments", href: "/dashboard/admin/payments" },
     { label: "Profile", href: "/dashboard/profile" },
   ],
 };

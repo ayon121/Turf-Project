@@ -23,3 +23,15 @@ export const isRealDate = (date: string) => {
     const d = new Date(`${date}T00:00:00Z`)
     return !isNaN(d.getTime()) && d.toISOString().slice(0, 10) === date
 }
+
+// has this slot already started? (it is in the past, or it is running right now)
+export const hasSlotStarted = (date: string, startHour: number) => {
+    const now = getDhakaNow()
+    return date < now.date || (date === now.date && startHour <= now.hour)
+}
+
+// is this slot over? (the owner can only mark a booking COMPLETED after that)
+export const isSlotOver = (date: string, endHour: number) => {
+    const now = getDhakaNow()
+    return date < now.date || (date === now.date && endHour <= now.hour)
+}

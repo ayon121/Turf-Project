@@ -1,6 +1,6 @@
 import { QueryFilter, Types } from "mongoose";
 import AppError from "../../ErrorHelpers/AppError";
-import { addDays, getDhakaNow, isRealDate } from "../../utils/dhakaTime";
+import { addDays, getDhakaNow, hasSlotStarted, isRealDate, isSlotOver } from "../../utils/dhakaTime";
 import { QueryBuilder } from "../../utils/QueryBuilder";
 import { Turf } from "../turf/turf.model";
 import { Role } from "../user/user.interface";
@@ -10,17 +10,8 @@ import { Booking } from "./booking.model";
 // players can book from today up to 30 days ahead
 const BOOKING_WINDOW_DAYS = 30
 
-// has this slot already started? (it is in the past, or it is running right now)
-const hasSlotStarted = (date: string, startHour: number) => {
-    const now = getDhakaNow()
-    return date < now.date || (date === now.date && startHour <= now.hour)
-}
-
-// is this slot over? (the owner can only mark a booking COMPLETED after that)
-const isSlotOver = (date: string, endHour: number) => {
-    const now = getDhakaNow()
-    return date < now.date || (date === now.date && endHour <= now.hour)
-}
+// after the owner approves, the player has this long to pay (the hourly cron cancels late ones)
+export const PAYMENT_WINDOW_MINUTES = 60
 
 // "YYYY-MM-DD" strings compare correctly as text, so "2026-12-25" < "2027-01-01"
 const checkDateInWindow = (date: string) => {
@@ -170,6 +161,7 @@ const cancelBookingService = async (bookingId: string, userId: string) => {
 }
 
 // Which status the owner may move a booking to, from its current status.
+// Flow: PENDING -> APPROVED -> (player pays) -> COMPLETED
 const allowedOwnerChanges: Record<string, BookingStatus[]> = {
     [BookingStatus.PENDING]: [BookingStatus.APPROVED, BookingStatus.REJECTED],
     [BookingStatus.APPROVED]: [BookingStatus.COMPLETED],
@@ -196,7 +188,14 @@ const updateBookingStatusService = async (bookingId: string, ownerId: string, st
     if (status === BookingStatus.COMPLETED && !isSlotOver(booking.date, booking.endHour)) {
         throw new AppError(400, "A booking can be completed only after its slot is over")
     }
+    if (status === BookingStatus.COMPLETED && booking.paymentStatus !== PaymentStatus.PAID) {
+        throw new AppError(400, "Only a paid booking can be completed")
+    }
 
+    // approved: the player must now pay within PAYMENT_WINDOW_MINUTES
+    if (status === BookingStatus.APPROVED) {
+        booking.paymentDeadline = new Date(Date.now() + PAYMENT_WINDOW_MINUTES * 60 * 1000)
+    }
     booking.status = status
     await booking.save()
     return booking

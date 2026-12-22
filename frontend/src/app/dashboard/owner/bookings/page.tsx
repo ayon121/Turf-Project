@@ -18,7 +18,7 @@ export default async function OwnerBookingsPage({ searchParams }: PageProps<"/da
     <div className="flex flex-col gap-6">
       <div>
         <h1 className="text-2xl font-bold">Bookings</h1>
-        <p className="text-sm text-gray-600">Approve or reject requests for your turfs.</p>
+        <p className="text-sm text-gray-600">Approve or reject requests. After you approve, the player has 1 hour to pay.</p>
       </div>
 
       <BookingStatusTabs basePath={basePath} current={query.status} />
@@ -35,7 +35,7 @@ export default async function OwnerBookingsPage({ searchParams }: PageProps<"/da
             key={booking._id}
             booking={booking}
             showPlayer
-            actions={<OwnerBookingActions bookingId={booking._id} status={booking.status} />}
+            actions={<OwnerBookingActions bookingId={booking._id} status={booking.status} paymentStatus={booking.paymentStatus} />}
           />
         ))}
       </ul>

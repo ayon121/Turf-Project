@@ -3,6 +3,7 @@ import { Userrouter } from "../user/user.route"
 import { AuthRoutes } from "../auth/auth.route"
 import { TurfRoutes } from "../turf/turf.route"
 import { BookingRoutes } from "../booking/booking.route"
+import { PaymentRoutes } from "../payment/payment.route"
 
 export const router = Router()
 const moduleRoutes = [
@@ -21,6 +22,10 @@ const moduleRoutes = [
     {
         path : "/booking",
         route : BookingRoutes
+    },
+    {
+        path : "/payment",
+        route : PaymentRoutes
     },
 ]
 

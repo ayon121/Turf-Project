@@ -2,6 +2,7 @@ import { getMyBookings } from "@/actions/booking/getMyBookings";
 import BookingItem from "@/components/booking/BookingItem";
 import BookingStatusTabs from "@/components/booking/BookingStatusTabs";
 import CancelBookingButton from "@/components/booking/CancelBookingButton";
+import PayNowButton from "@/components/booking/PayNowButton";
 import EmptyState from "@/components/dashboard/EmptyState";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import FormMessage from "@/components/ui/FormMessage";
@@ -46,9 +47,12 @@ export default async function MyBookingsPage({ searchParams }: PageProps<"/dashb
             key={booking._id}
             booking={booking}
             actions={
-              // the backend also checks this, and that the slot has not started yet
+              // the backend checks all of this again (own booking, status, deadline, slot not started)
               (booking.status === "PENDING" || booking.status === "APPROVED") && booking.paymentStatus === "UNPAID" ? (
-                <CancelBookingButton bookingId={booking._id} />
+                <div className="flex items-start gap-2">
+                  {booking.status === "APPROVED" && <PayNowButton bookingId={booking._id} />}
+                  <CancelBookingButton bookingId={booking._id} />
+                </div>
               ) : null
             }
           />

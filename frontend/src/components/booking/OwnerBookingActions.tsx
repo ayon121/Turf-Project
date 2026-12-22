@@ -3,14 +3,16 @@
 import { useActionState } from "react";
 import { updateBookingStatus } from "@/actions/booking/updateBookingStatus";
 import { ActionState } from "@/types/user";
-import { BookingStatus } from "@/types/booking";
+import { BookingStatus, PaymentStatus } from "@/types/booking";
 
-// Pending -> Approve / Reject. Approved -> Mark completed (the backend allows it after the slot is over).
+// Pending -> Approve / Reject. Approved + paid -> Mark completed (the backend allows it after the slot is over).
+// Approved + unpaid -> no button: the player has to pay first.
 // Each button is a submit button with name="status", so the clicked one's value is sent.
-export default function OwnerBookingActions({ bookingId, status }: { bookingId: string; status: BookingStatus }) {
+export default function OwnerBookingActions({ bookingId, status, paymentStatus }: { bookingId: string; status: BookingStatus; paymentStatus: PaymentStatus }) {
   const [state, formAction, pending] = useActionState(updateBookingStatus, { success: false } as ActionState);
 
-  if (status !== "PENDING" && status !== "APPROVED") return null;
+  const canComplete = status === "APPROVED" && paymentStatus === "PAID";
+  if (status !== "PENDING" && !canComplete) return null;
 
   const buttonClass = "rounded-md px-3 py-1.5 text-sm font-medium disabled:opacity-60";
 
@@ -28,7 +30,7 @@ export default function OwnerBookingActions({ bookingId, status }: { bookingId: 
             </button>
           </>
         )}
-        {status === "APPROVED" && (
+        {canComplete && (
           <button type="submit" name="status" value="COMPLETED" disabled={pending} className={`${buttonClass} border border-gray-300 text-gray-700 hover:bg-gray-50`}>
             Mark completed
           </button>

@@ -1,6 +1,6 @@
 import Link from "next/link";
 import TurfImage from "@/components/turf/TurfImage";
-import { formatDate } from "@/lib/booking";
+import { formatDate, formatDeadline } from "@/lib/booking";
 import { formatHour, formatPrice } from "@/lib/turf";
 import { IBooking } from "@/types/booking";
 import { BookingStatusBadge, PaymentStatusBadge } from "./BookingStatusBadge";
@@ -9,6 +9,8 @@ import { BookingStatusBadge, PaymentStatusBadge } from "./BookingStatusBadge";
 // showPlayer: owners and the admin see who booked.
 export default function BookingItem({ booking, showPlayer, actions }: { booking: IBooking; showPlayer?: boolean; actions?: React.ReactNode }) {
   const player = typeof booking.user === "object" ? booking.user : null;
+  // approved but not paid yet: the backend cancels it after this time
+  const paymentDeadline = booking.status === "APPROVED" && booking.paymentStatus === "UNPAID" ? booking.paymentDeadline : undefined;
 
   return (
     <li className="flex flex-col gap-3 rounded-lg border bg-white p-3 sm:flex-row sm:items-center">
@@ -24,6 +26,11 @@ export default function BookingItem({ booking, showPlayer, actions }: { booking:
         <p className="text-sm text-gray-600">
           {formatDate(booking.date)} · {formatHour(booking.startHour)} - {formatHour(booking.endHour)} · {formatPrice(booking.amount)}
         </p>
+        {paymentDeadline && (
+          <p className="text-sm font-medium text-yellow-800">
+            Payment due by {formatDeadline(paymentDeadline)}, or the booking is cancelled
+          </p>
+        )}
         {showPlayer && player && (
           <p className="text-sm text-gray-600">
             Player: {player.name} · {player.phone || player.email}

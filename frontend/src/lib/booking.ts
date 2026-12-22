@@ -29,3 +29,11 @@ export const formatDate = (date: string) =>
     year: "numeric",
     timeZone: "UTC",
   });
+
+// "2026-12-22T18:03:47Z" -> "12:03 AM, 23 Dec" in Bangladesh time
+export const formatDeadline = (isoDate: string) => {
+  const date = new Date(isoDate);
+  const time = date.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Dhaka" });
+  const day = date.toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dhaka" });
+  return `${time}, ${day}`;
+};

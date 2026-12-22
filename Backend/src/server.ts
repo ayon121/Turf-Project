@@ -5,6 +5,7 @@ import app from "./app";
 import { envVars } from "./app/Config/env";
 import { seedUsers } from "./app/utils/seedUsers";
 import { seedTurfs } from "./app/utils/seedTurfs";
+import { startBookingCron } from "./app/Modules/booking/booking.cron";
 
 let server: Server;
 
@@ -12,6 +13,9 @@ const startServer = async () => {
     try {
         await mongoose.connect(envVars.DB_URL)
         console.log("Connected to DB!!");
+
+        // every hour: cancel approved bookings that were not paid in time
+        startBookingCron()
 
         server = app.listen(envVars.PORT, () => {
             console.log(`Server is listening to port ${envVars.PORT}`);
