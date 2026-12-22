@@ -1,0 +1,122 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable no-console */
+import { NextFunction, Request, Response } from "express";
+import { UserServices } from "./user.service";
+import { sendResponse } from "../../utils/sendResponse";
+import { JwtPayload } from "jsonwebtoken";
+import { catchAsync } from "../../utils/catchAsync";
+
+
+
+// type AsncHandler = (req: Request, res: Response, next: NextFunction) => Promise<void>
+
+// const catchAsync = (fn : AsncHandler) => (req: Request, res: Response, next: NextFunction) => {
+//     Promise.resolve(fn(req, res , next)).catch((err : any)=> {
+//         console.log(err);
+//         next(err)
+//     })
+// }
+
+
+const createUser = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const user = await UserServices.createUserService(req.body)
+
+        sendResponse(res , {
+            success : true,
+            statusCode : 201,
+            message : "User Created Successfully",
+            data : user,
+
+        })
+
+        // res.status(201).json({
+        //     message: "User Created Successfully",
+        //     user
+        // })
+
+        
+    } catch (err: any) {
+        console.log(err);
+        next(err)
+
+
+    }
+
+}
+
+const UpdateUser = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+
+        const userId = req.params.id as string
+        // const token = req.headers.authorization
+        // const verified = verifyToken(token as string , envVars.JWT_SECRET) as JwtPayload
+        const payload = req.body
+        const verified = req.user;
+
+        const user = await UserServices.UpdateUserService(userId , payload , verified as JwtPayload)
+
+        sendResponse(res , {
+            success : true,
+            statusCode : 201,
+            message : "User Created Successfully",
+            data : user,
+
+        })
+
+
+        
+    } catch (err: any) {
+        console.log(err);
+        next(err)
+
+
+    }
+
+}
+
+
+const getAllUser = async (req: Request, res: Response, next: NextFunction) => {
+    try {
+        const result = await UserServices.getAllUserService()
+        sendResponse(res , {
+            success : true,
+            statusCode : 201,
+            message : "User Created Successfully",
+            data : result.data,
+            meta : result.meta,
+        })
+
+
+    } catch (err: any) {
+    
+        console.log(err);
+        next(err)
+
+
+    }
+}
+
+const getMe = catchAsync(async (req: Request, res: Response) => {
+    const decodedtoken = req.user as JwtPayload
+    const result = await UserServices.getMe(decodedtoken.userId);
+
+    // res.status(httpStatus.OK).json({
+    //     success: true,
+    //     message: "All Users Retrieved Successfully",
+    //     data: users
+    // })
+    sendResponse(res, {
+        success: true,
+        statusCode: 200,
+        message: "Your profile Retrieved Successfully",
+        data: result.data
+    })
+})
+
+export const UserControllers = {
+    createUser,
+    getAllUser,
+    UpdateUser,
+    getMe
+}
