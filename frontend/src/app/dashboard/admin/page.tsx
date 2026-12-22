@@ -22,10 +22,18 @@ export default async function AdminDashboardPage() {
 
       {stats && (
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <StatCard label="Total users" value={stats.total} />
-          <StatCard label="Players" value={stats.players} />
-          <StatCard label="Turf owners" value={stats.owners} />
-          <StatCard label="Blocked users" value={stats.blocked} hint={`${stats.admins} admin(s)`} />
+          <Link href="/dashboard/admin/users">
+            <StatCard label="Total users" value={stats.total} hint="Manage in Users" />
+          </Link>
+          <Link href="/dashboard/admin/users?role=USER">
+            <StatCard label="Players" value={stats.players} />
+          </Link>
+          <Link href="/dashboard/admin/users?role=TURF_OWNER">
+            <StatCard label="Turf owners" value={stats.owners} />
+          </Link>
+          <Link href="/dashboard/admin/users?isActive=BLOCKED">
+            <StatCard label="Blocked users" value={stats.blocked} hint={`${stats.admins} admin(s)`} />
+          </Link>
         </div>
       )}
 

@@ -103,6 +103,8 @@ frontend/
         getProfile.ts         # server-only: GET /user/me, wrapped in React cache()
       admindashboard/
         getUserStats.ts       # server-only: GET /user/stats
+        getAllUsers.ts        # server-only: GET /user/all-users
+        updateUserRole.ts, updateUserStatus.ts  # "use server": change role, block / unblock
       turf/
         getTurfs.ts, getTurfById.ts            # server-only, public reads (getTurfById: null -> 404)
         getMyTurfs.ts, getMyTurfStats.ts        # server-only, owner reads (authFetch)
@@ -119,6 +121,7 @@ frontend/
     zod/
       zodValidator.ts         # schema -> { success, data } | { success: false, errors: { field: msg } }
       auth.validation.ts      # login, register, profile, password schemas (same rules as backend)
+      admin.validation.ts     # role / status change
       turf.validation.ts      # turf form schema (z.coerce numbers, image URLs comma separated, checked in the browser before submit)
       booking.validation.ts   # turfId, date, startHour (z.coerce)
     hooks/useClientValidation.ts  # runs the same zod schema in the browser before the action is sent
@@ -134,6 +137,7 @@ frontend/
         owner/bookings/       # requests on own turfs (Approve / Reject / Mark completed)
         admin/bookings/       # all bookings, read only
         user/payments/, admin/payments/  # payment attempts (own / all)
+        admin/users/          # search, role + status filters, change role, block / unblock (not on your own row)
       payment/success|fail|cancel/  # result pages the backend redirects to after SSLCommerz
       turfs/                  # public list (filters in the URL, next/form) + [id] details with the slot picker (?date=)
         profile/              # shared by all roles: ProfileForm + SignInMethods (PasswordForm or SetPasswordForm)
@@ -145,6 +149,7 @@ frontend/
       turf/                   # TurfCard, TurfFilters, TurfForm, TurfImage, DeleteTurfButton
       booking/                # SlotDateForm, BookSlotForm, BookingItem, BookingStatusTabs, badges, Cancel / PayNow / Owner actions
       payment/                # PaymentItem, PaymentResult
+      admin/                  # UserFilters, UserRoleForm, UserStatusButton
       ui/                     # FormField, SelectField, TextAreaField, FormMessage, ErrorMessage, Pagination, Spinner
     lib/config.ts, lib/roles.ts   # BACKEND_BASE_URL, dashboardPath per role, isSafeRedirect
     types/user.ts             # Role, IUser, ITokenUser, ApiResponse, ActionState
@@ -302,7 +307,7 @@ Note the existing spelling `Jwt_REFRESH_EXPRIES` is intentional (kept from the o
 - [x] 3 roles with different permissions
 - [x] Each role lands on its own dashboard with its own menu and data (one login page)
 - [x] Dashboards show real DB data incl. a stats overview (users, turfs, booking counts per role)
-- [x] Admin APIs: view all users, change role, block user (UI pending)
+- [x] Admin APIs + UI: view all users, change role, block user
 
 **2. Authentication and JWT**
 - [x] Email/password register + login, Google login/register for player + owner (needs real `GOOGLE_CLIENT_ID/SECRET`)

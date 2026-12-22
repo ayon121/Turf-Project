@@ -26,6 +26,7 @@ const menuByRole: Record<Role, MenuItem[]> = {
   ],
   ADMIN: [
     { label: "Overview", href: dashboardPath.ADMIN },
+    { label: "Users", href: "/dashboard/admin/users" },
     { label: "All bookings", href: "/dashboard/admin/bookings" },
     { label: "Payments", href: "/dashboard/admin/payments" },
     { label: "Profile", href: "/dashboard/profile" },
