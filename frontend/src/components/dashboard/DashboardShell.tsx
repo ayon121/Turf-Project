@@ -22,6 +22,7 @@ const menuByRole: Record<Role, MenuItem[]> = {
     { label: "Overview", href: dashboardPath.TURF_OWNER },
     { label: "My turfs", href: "/dashboard/owner/turfs" },
     { label: "Bookings", href: "/dashboard/owner/bookings" },
+    { label: "Insights", href: "/dashboard/owner/insights" },
     { label: "Profile", href: "/dashboard/profile" },
   ],
   ADMIN: [

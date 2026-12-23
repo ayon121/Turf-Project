@@ -2,15 +2,18 @@ import Link from "next/link";
 import { getProfile } from "@/actions/auth/getProfile";
 import { getMyTurfStats } from "@/actions/turf/getMyTurfStats";
 import { getBookingStats } from "@/actions/booking/getBookingStats";
+import { getOwnerInsights } from "@/actions/report/getOwnerInsights";
+import { formatPrice } from "@/lib/turf";
 import EmptyState from "@/components/dashboard/EmptyState";
 import StatCard from "@/components/dashboard/StatCard";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 
 export default async function OwnerDashboardPage() {
-  const [user, { data: stats, error }, { data: bookingStats, error: bookingError }] = await Promise.all([
+  const [user, { data: stats, error }, { data: bookingStats, error: bookingError }, { data: insights }] = await Promise.all([
     getProfile(),
     getMyTurfStats(),
     getBookingStats(),
+    getOwnerInsights(),
   ]);
 
   return (
@@ -49,6 +52,24 @@ export default async function OwnerDashboardPage() {
             </>
           )}
         </div>
+      )}
+
+      {stats && stats.total > 0 && insights && (
+        <Link
+          href="/dashboard/owner/insights"
+          className="group flex flex-wrap items-center justify-between gap-4 rounded-2xl bg-gradient-to-br from-brand-700 to-brand-900 p-5 text-white shadow-sm hover:-translate-y-0.5 hover:shadow-lg"
+        >
+          <div>
+            <p className="text-sm text-brand-100">Total sales</p>
+            <p className="font-display text-3xl font-bold">{formatPrice(insights.totals.revenue)}</p>
+            <p className="text-xs text-brand-100/80">
+              {formatPrice(insights.totals.thisMonthRevenue)} this month · {insights.totals.orders} orders in total
+            </p>
+          </div>
+          <span className="rounded-lg bg-accent-400 px-4 py-2 text-sm font-semibold text-brand-950">
+            See insights <span className="inline-block transition-transform group-hover:translate-x-1">→</span>
+          </span>
+        </Link>
       )}
     </div>
   );

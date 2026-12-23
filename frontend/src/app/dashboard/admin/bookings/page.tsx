@@ -1,5 +1,6 @@
 import { getAllBookings } from "@/actions/booking/getMyBookings";
 import BookingItem from "@/components/booking/BookingItem";
+import ReceiptButton from "@/components/booking/ReceiptButton";
 import BookingStatusTabs from "@/components/booking/BookingStatusTabs";
 import EmptyState from "@/components/dashboard/EmptyState";
 import ErrorMessage from "@/components/ui/ErrorMessage";
@@ -28,7 +29,12 @@ export default async function AdminBookingsPage({ searchParams }: PageProps<"/da
 
       <ul className="flex flex-col gap-3">
         {bookings.map((booking) => (
-          <BookingItem key={booking._id} booking={booking} showPlayer />
+          <BookingItem
+            key={booking._id}
+            booking={booking}
+            showPlayer
+            actions={booking.paymentStatus === "PAID" ? <ReceiptButton bookingId={booking._id} /> : null}
+          />
         ))}
       </ul>
 

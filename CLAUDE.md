@@ -32,6 +32,7 @@ Players book hourly slots, turf owners list turfs and approve bookings, and the 
 | Auth | JWT (access + refresh) in httpOnly cookies, passport-local, passport-google-oauth20, bcryptjs |
 | Validation | zod 4 |
 | Payment | SSLCommerz sandbox (init + validation API, plain `fetch`), node-cron for the hourly cleanup |
+| PDF | pdfkit (receipt + owner monthly report, built in memory, Helvetica so amounts are written "BDT 1,200") |
 
 ## Commands
 
@@ -77,6 +78,7 @@ Backend/
                               # booking.cron.ts: every hour cancels approved bookings not paid before paymentDeadline
         payment/              # init (player), success/fail/cancel/IPN callbacks, my payments, all payments (admin)
         sslCommerz/           # sslPaymentInit() -> GatewayPageURL, validatePayment(val_id) -> validation API answer
+        report/               # PDF receipt, owner monthly PDF (report.pdf.ts = pdfkit drawing), owner insights ($facet aggregation)
       utils/
         QueryBuilder.ts       # server-side search, filter, sort, pagination; where() = server-built conditions for public lists
         jwt.ts, usertoken.ts  # create / verify tokens, assertUserCanLogin
@@ -118,6 +120,9 @@ frontend/
       payment/
         initPayment.ts        # "use server": POST /payment/init/:bookingId, then redirect() to the SSLCommerz page
         getPayments.ts        # server-only: my payments (player), all payments (admin)
+      report/
+        downloadPdf.ts        # server-only: proxyPdfDownload() = call backend with the token, pass the PDF on
+        getOwnerInsights.ts   # server-only: GET /report/owner-insights
     zod/
       zodValidator.ts         # schema -> { success, data } | { success: false, errors: { field: msg } }
       auth.validation.ts      # login, register, profile, password schemas (same rules as backend)
@@ -127,6 +132,7 @@ frontend/
     hooks/useClientValidation.ts  # runs the same zod schema in the browser before the action is sent
     app/
       login/, register/       # page.tsx (server) + Form.tsx (client, useActionState) inside <Suspense>
+      api/reports/            # receipt/[bookingId]/route.ts, monthly/route.ts (?month=): PDF downloads through the Next server
       api/auth/google/        # route.ts -> backend Google; callback/route.ts swaps the code for tokens, sets cookies
       dashboard/
         layout.tsx            # loads profile on server, renders DashboardShell (sidebar)
@@ -135,6 +141,7 @@ frontend/
         owner/turfs/          # My turfs list, new/, [id]/edit/ (TurfForm)
         user/bookings/        # My bookings (status tabs, Cancel)
         owner/bookings/       # requests on own turfs (Approve / Reject / Mark completed)
+        owner/insights/       # sales + orders cards, monthly column charts, by turf / by status bars, monthly PDF form
         admin/bookings/       # all bookings, read only
         user/payments/, admin/payments/  # payment attempts (own / all)
         admin/users/          # search, role + status filters, change role, block / unblock (not on your own row)
@@ -152,6 +159,7 @@ frontend/
       turf/                   # TurfCard, TurfFilters, TurfForm, TurfImage, DeleteTurfButton
       booking/                # SlotDateForm, BookSlotForm, BookingItem, BookingStatusTabs, badges, Cancel / PayNow / Owner actions
       payment/                # PaymentItem, PaymentResult
+      insights/               # ColumnChart, BarList (plain divs, grow animation, hover tooltip, table view), MonthlyReportForm
       admin/                  # UserFilters, UserRoleForm, UserStatusButton
       skeletons/Skeletons.tsx # Bone + page-shaped placeholders (lists, cards, forms, dashboard shell)
       ui/                     # FormField, SelectField, TextAreaField, FormMessage, ErrorMessage, Pagination
@@ -267,6 +275,9 @@ Throw `new AppError(statusCode, message)` for expected errors. The global error 
 | POST | `/payment/validate-payment` | SSLCommerz IPN | same validation as success, safe to run twice; needs a public backend URL |
 | GET | `/payment/my-payments` | USER | own payment attempts |
 | GET | `/payment` | ADMIN | all payments (`gatewayData` not included) |
+| GET | `/report/receipt/:bookingId` | USER, ADMIN | PDF; player: own booking only (else 404), booking must be PAID (else 400) |
+| GET | `/report/owner-monthly` | TURF_OWNER | PDF of own bookings with a playing date in `?month=YYYY-MM` (default this month) |
+| GET | `/report/owner-insights` | TURF_OWNER | `{ totals, monthly (6 months), byTurf, byStatus, busiestHour }`; sales = PAID bookings only |
 
 List responses include `meta: { page, limit, total, totalPage }`.
 Error responses: `{ success: false, message, errorSources: [{ path, message }], err, stack }` (`err`/`stack` only in development).
@@ -340,7 +351,8 @@ Note the existing spelling `Jwt_REFRESH_EXPRIES` is intentional (kept from the o
 - [ ] Meaningful commit history
 - [ ] README: problem, roles, features, tech stack, live links, admin login, one design decision and why
 
-**Bonus ideas (only after the above):** email on booking confirm, image upload, PDF receipt, TanStack Query.
+**Bonus ideas (only after the above):** email on booking confirm, image upload, TanStack Query.
+**Bonus done:** PDF receipt (player), monthly bookings PDF + insights page with charts (owner).
 
 ## Planned modules (next work)
 

@@ -3,6 +3,7 @@ import BookingItem from "@/components/booking/BookingItem";
 import BookingStatusTabs from "@/components/booking/BookingStatusTabs";
 import CancelBookingButton from "@/components/booking/CancelBookingButton";
 import PayNowButton from "@/components/booking/PayNowButton";
+import ReceiptButton from "@/components/booking/ReceiptButton";
 import EmptyState from "@/components/dashboard/EmptyState";
 import ErrorMessage from "@/components/ui/ErrorMessage";
 import FormMessage from "@/components/ui/FormMessage";
@@ -53,6 +54,8 @@ export default async function MyBookingsPage({ searchParams }: PageProps<"/dashb
                   {booking.status === "APPROVED" && <PayNowButton bookingId={booking._id} />}
                   <CancelBookingButton bookingId={booking._id} />
                 </div>
+              ) : booking.paymentStatus === "PAID" ? (
+                <ReceiptButton bookingId={booking._id} />
               ) : null
             }
           />
