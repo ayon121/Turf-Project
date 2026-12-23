@@ -131,6 +131,7 @@ frontend/
       booking.validation.ts   # turfId, date, startHour (z.coerce)
     hooks/useClientValidation.ts  # runs the same zod schema in the browser before the action is sent
     app/
+      error.tsx, global-error.tsx, not-found.tsx  # styled error (Try again, retry()) and 404 pages; dashboard/error.tsx keeps the sidebar
       login/, register/       # page.tsx (server) + Form.tsx (client, useActionState) inside <Suspense>
       api/reports/            # receipt/[bookingId]/route.ts, monthly/route.ts (?month=): PDF downloads through the Next server
       api/auth/google/        # route.ts -> backend Google; callback/route.ts swaps the code for tokens, sets cookies
@@ -162,7 +163,7 @@ frontend/
       insights/               # ColumnChart, BarList (plain divs, grow animation, hover tooltip, table view), MonthlyReportForm
       admin/                  # UserFilters, UserRoleForm, UserStatusButton
       skeletons/Skeletons.tsx # Bone + page-shaped placeholders (lists, cards, forms, dashboard shell)
-      ui/                     # FormField, SelectField, TextAreaField, FormMessage, ErrorMessage, Pagination
+      ui/                     # FormField, SelectField, TextAreaField, FormMessage, ErrorMessage, Pagination, ErrorState, NotFoundState
     lib/config.ts, lib/roles.ts   # BACKEND_BASE_URL, dashboardPath per role, isSafeRedirect
     types/user.ts             # Role, IUser, ITokenUser, ApiResponse, ActionState
     types/turf.ts, lib/turf.ts    # ITurf, PageMeta; sport/sort options, formatHour, formatPrice
@@ -178,6 +179,7 @@ frontend/
 - **Theme:** colours live in `app/globals.css` `@theme`: `brand-*` (pitch green) and `accent-*` (tennis-ball lime). Use those names, never `green-*`. Fonts: Geist for text, Plus Jakarta Sans (`font-display`, also all h1-h3) for headings and the navbar. Animations: `animate-fade-up`, `animate-fade-in` and hover lifts (`hover:-translate-y-1 hover:shadow-lg`), all switched off by `prefers-reduced-motion`.
 - Validation: one zod schema in `src/zod/`, used by `useClientValidation` (browser) and by the action (server). The backend validates a third time.
 - Pages that read cookies or fetch need a `<Suspense>` boundary (Cache Components). Each page folder has a `loading.tsx` with a skeleton shaped like that page (same title text, same layout), so navigation shows it at once and nothing jumps when data arrives.
+- **Error pages (Next 16):** `error.tsx` gets `{ error, retry }` (`retry` re-fetches; `reset` is the old name). Never show `error.message` (production hides it anyway); `ErrorState` shows only `error.digest` as an error code.
 - Don't use `Date.now()` / `Math.random()` in server components (Next.js prerender error).
 - Google login: `GoogleButton` links to the route handler `app/api/auth/google/route.ts`. The callback route handler `app/api/auth/google/callback/route.ts` swaps the one-time code for the tokens (see the auth flow).
 
