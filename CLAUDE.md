@@ -52,6 +52,8 @@ npm run build
 npm run lint
 ```
 
+Deploy: `DEPLOY.md` (Render = `Backend/`, Vercel = `frontend/`, every env var, test checklist). Both `package.json` files pin `engines.node >=22`.
+
 ## Folder structure
 
 ```
